@@ -14,5 +14,5 @@ project(':capacitor-filesystem').projectDir = new File('../node_modules/.pnpm/@c
 include ':capacitor-share'
 project(':capacitor-share').projectDir = new File('../node_modules/.pnpm/@capacitor+share@8.0.3_@capacitor+core@8.6.0/node_modules/@capacitor/share/android')
 
-include ':nimiplatform-kit'
-project(':nimiplatform-kit').projectDir = new File('../node_modules/@nimiplatform/kit/dist/auth/android')
+include ':nimiplatform-app-shell'
+project(':nimiplatform-app-shell').projectDir = new File('../node_modules/@nimiplatform/app-shell/android')
