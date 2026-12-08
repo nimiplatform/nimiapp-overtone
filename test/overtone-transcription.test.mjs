@@ -13,10 +13,36 @@ const take = { takeId: 'take-one', title: 'Recording', origin: 'imported-recordi
 const project = { schemaVersion: 3, projectId: 'project-one', createdAt: 1, brief: null, lyrics: null, takes: [take], scores: [], selectedScoreId: null, selectedTakeId: take.takeId, comparedTakeIds: [null,null] };
 const signal = () => new AbortController().signal;
 
-function sourceClient() {
-  return { aiConfig: { get: async () => ({ effectiveSelections: [{ capabilityContract: 'music.transcribe', state: 'ready', resource: { oneofKind: 'local', local: { musicInput: {
-    generation: [], transcription: [{ formats: ['abc','timeline'], parts: ['lead-sheet'], supportsRange: true, maxSourceBytes: 536870912, maxDurationSeconds: 600 }],
-  } } } }] }) }, storage: { assets: { stat: async () => ({ ...audio, mediaType: audio.mimeType }) } }, ai: { artifacts: {}, scenarioJobs: {} } };
+function sourceClient(capabilityProfile = {
+  wireDialect: 'audiocpp.cli',
+  inputRoles: [{ role: 'source', mediaKind: 'audio', minItems: 1, maxItems: 1, maxItemBytes: 536870912, acceptedMimeTypes: ['audio/wav'], carrierMode: 'artifact_only' }],
+  silentIgnoreFields: [],
+  detail: {
+    oneofKind: 'music',
+    music: {
+      lyricsMode: '', scoreMode: '', supportsSeed: false, supportsInstrumental: false, supportsGeneratedScore: false,
+      scoreFormats: [], scoreConditioning: [], transcriptionParts: ['lead-sheet'], transcriptionOutputFormats: ['abc', 'timeline'],
+      supportsRange: true, maxDurationSeconds: 600, supportedOutputFormats: ['abc', 'timeline'],
+    },
+  },
+}) {
+  return {
+    aiConfig: {
+      get: async (query) => {
+        assert.deepEqual(query, { slotId: 'transcribe' });
+        return {
+          effectiveSelections: [{
+            capabilityContract: 'music.transcribe',
+            state: 'ready',
+            capabilityProfile,
+            resource: { oneofKind: 'local', local: { capabilityProfile } },
+          }],
+        };
+      },
+    },
+    storage: { assets: { stat: async () => ({ ...audio, mediaType: audio.mimeType }) } },
+    ai: { artifacts: {}, scenarioJobs: {} },
+  };
 }
 
 test('transcription rejects changed source before upload and does not submit canceled preparation', async () => {
@@ -33,6 +59,51 @@ test('transcription rejects changed source before upload and does not submit can
   await new Promise(resolve => setImmediate(resolve)); controller.abort();
   finish({ artifactId: 'source-owned', mimeType: 'audio/wav', sizeBytes: audio.sizeBytes, audioInfo: info });
   await rejected; assert.equal(remembered, 0);
+  const noSourceRole = sourceClient({
+    wireDialect: 'audiocpp.cli', inputRoles: [], silentIgnoreFields: [],
+    detail: { oneofKind: 'music', music: { lyricsMode: '', scoreMode: '', supportsSeed: false, supportsInstrumental: false, supportsGeneratedScore: false, scoreFormats: [], scoreConditioning: [], transcriptionParts: ['lead-sheet'], transcriptionOutputFormats: ['abc', 'timeline'], supportsRange: true, maxDurationSeconds: 600, supportedOutputFormats: ['abc', 'timeline'] } },
+  });
+  await assert.rejects(transcribeRecording({ client: noSourceRole, operation, signal: signal(), onPrepared: async () => {}, onJobUpdate() {} }), /TRANSCRIPTION_CONFIGURATION/);
+});
+
+test('transcribeRecording queries transcribe slot and submits explicit selection.slotId', async () => {
+  const submitted = [];
+  const artifacts = [
+    { artifactId: 'score-owned', mimeType: 'text/vnd.abc', sizeBytes: 258, sha256: 'b'.repeat(64) },
+    { artifactId: 'timeline-owned', mimeType: 'application/vnd.nimi.music-timeline+json', sizeBytes: 3031, sha256: 'c'.repeat(64) },
+  ].map(value => ({ ...value, bytes: [], durationMs: 0, sampleRateHz: 0, channels: 0, width: 0, height: 0 }));
+  const job = {
+    jobId: 'transcription-slot-job', scenarioType: 'music-transcribe', status: 'completed', progressPercent: 100,
+    progressCurrentStep: 0, progressTotalSteps: 0, reasonCode: 'action-executed', reasonDetail: '', traceId: 'trace',
+    createdAt: null, updatedAt: null, transcriptionText: '', artifacts,
+    musicTranscription: {
+      sourceArtifactId: operation.sourceArtifactId, sourceInfo: info, inputRange: operation.sourceRange,
+      origin: 'transcribed-estimate', completeness: 'complete',
+      scores: [{ artifactId: 'score-owned', format: 'abc', part: 'lead-sheet' }], timelineArtifactId: 'timeline-owned',
+    },
+  };
+  const assets = new Map();
+  const client = sourceClient();
+  client.ai.artifacts.upload = async () => ({ artifactId: operation.sourceArtifactId, mimeType: 'audio/wav', sizeBytes: audio.sizeBytes, audioInfo: info });
+  client.ai.scenarioJobs = {
+    submit: async (spec, options) => { submitted.push({ spec, options }); return { job }; },
+    get: async () => ({ job }),
+    subscribe: async () => ({ cancel: async () => {}, async *[Symbol.asyncIterator]() {} }),
+    cancel: async () => ({ job }),
+  };
+  client.storage.assets.list = async ({ prefix }) => ({ assets: [...assets.values()].filter(asset => asset.relativePath.startsWith(prefix)), nextCursor: '' });
+  client.storage.assets.adoptArtifact = async ({ artifactId, relativePath }) => {
+    const original = artifacts.find(item => item.artifactId === artifactId);
+    const asset = { relativePath: relativePath.replace('.asset', '.bin'), mediaType: original.mimeType, sizeBytes: original.sizeBytes, sha256: 'sha256:' + original.sha256 };
+    assets.set(asset.relativePath, asset);
+    return asset;
+  };
+  client.storage.assets.remove = async path => { assets.delete(path); };
+  const result = await transcribeRecording({ client, operation, signal: signal(), onPrepared: async () => {}, onJobUpdate() {} });
+  assert.equal(result.document.jobId, 'transcription-slot-job');
+  assert.equal(submitted.length, 1);
+  assert.deepEqual(submitted[0].options?.selection, { slotId: 'transcribe' });
+  assert.equal(submitted[0].options?.clientSubmissionId, operation.clientSubmissionId);
 });
 
 test('transcription recovery adopts all outputs, rolls back only new files, and commits one source-bound estimate', async () => {

@@ -16,11 +16,14 @@ async function capture(extra = {}) {
   return submitted;
 }
 
-test('writing requests leave unset generation controls to the Runtime-owned configuration', async () => {
-  assert.deepEqual(Object.keys(await capture()), ['messages']);
+test('writing requests bind explicit text slotId and leave unset generation controls to the Runtime-owned configuration', async () => {
+  const submitted = await capture();
+  assert.deepEqual(Object.keys(submitted), ['messages', 'selection']);
+  assert.deepEqual(submitted.selection, { slotId: 'text' });
 });
 test('explicit zero temperature and token limits survive the writing adapter unchanged', async () => {
   const submitted = await capture({ temperature: 0, maxTokens: 1024 });
+  assert.deepEqual(submitted.selection, { slotId: 'text' });
   assert.equal(submitted.temperature, 0);
   assert.equal(submitted.maxTokens, 1024);
 });

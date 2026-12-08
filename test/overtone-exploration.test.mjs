@@ -14,7 +14,13 @@ test('directions require three distinct, complete, bounded AI proposals',()=>{
   assert.throws(()=>parseMusicDirections(JSON.stringify({directions:[{...direction('Moon'),description:'x'.repeat(1501)},direction('Orbit'),direction('Earth')]})));
   assert.throws(()=>parseMusicDirections('not JSON'));
 });
-const requiredLyrics = { lyricsMode: 'required', maxPromptBytes: 32768, maxLyricsBytes: 32768 };
+const musicProfile = (overrides = {}) => ({
+  lyricsMode: 'required', scoreMode: 'unsupported', maxDurationSeconds: 600, defaultDurationSeconds: 20,
+  supportsSeed: true, supportsInstrumental: false, supportsGeneratedScore: false,
+  scoreFormats: [], scoreConditioning: [], transcriptionParts: [], transcriptionOutputFormats: [],
+  supportsRange: false, supportedOutputFormats: ['wav'], ...overrides,
+});
+const requiredLyrics = musicProfile({ lyricsMode: 'required' });
 test('sound intent reaches the actual prompt and invalid music input is withheld',()=>{
   const brief=direction('Moon');
   const calm=buildMusicPrompt(brief,'acoustic',10,10);
@@ -64,10 +70,11 @@ test('full-song render preserves source and every edited section, with a real du
 });
 
 test('published music profiles accept prompt-only input and reject unsupported lyrics without losing them',()=>{
-  const promptOnly={lyricsMode:'unsupported',maxPromptBytes:32,maxLyricsBytes:0};
+  const promptOnly = musicProfile({ lyricsMode: 'unsupported' });
   assert.equal(musicInputValid('Instrumental piano','',promptOnly),true);
   assert.equal(musicInputValid('Instrumental piano','Authored words',promptOnly),false);
-  assert.equal(musicInputValid('x'.repeat(33),'',promptOnly),false);
+  assert.equal(musicInputValid('x'.repeat(32769),'',promptOnly),false);
   assert.equal(musicInputValid('Instrumental piano','',requiredLyrics),false);
-  assert.equal(musicInputValid('Instrumental piano','',{...requiredLyrics,lyricsMode:'optional'}),true);
+  assert.equal(musicInputValid('Instrumental piano','',musicProfile({ lyricsMode: 'optional' })),true);
+  assert.equal(musicInputValid('Instrumental piano','',musicProfile({ lyricsMode: '' })),false);
 });

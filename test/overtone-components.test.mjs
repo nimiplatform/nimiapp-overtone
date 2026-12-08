@@ -156,7 +156,7 @@ test('the full-song action withholds incomplete edited arrangements and recovers
       arrangement: 'Piano enters', lyrics: 'One\nTwo\nThree\nFour' })) };
   await change(({ actions, creative }) => {
     actions.startProject(); actions.setFullSong(draft);
-    actions.setReadiness({ runtimeStatus: 'ready', textCapabilityAvailable: true, musicCapabilityAvailable: true, musicInput: { generation: [{ scoreMode: 'unsupported', lyricsMode: 'required', maxDurationSeconds: 600, defaultDurationSeconds: 20, maxPromptBytes: 32768, maxLyricsBytes: 32768 }] } });
+    actions.setReadiness({ runtimeStatus: 'ready', textCapabilityAvailable: true, musicCapabilityAvailable: true, musicCapabilityProfile: { wireDialect: 'audiocpp.cli', inputRoles: [], silentIgnoreFields: [], detail: { oneofKind: 'music', music: { scoreMode: 'unsupported', lyricsMode: 'required', maxDurationSeconds: 600, defaultDurationSeconds: 20, supportsSeed: true, supportsInstrumental: false, supportsGeneratedScore: false, scoreFormats: [], scoreConditioning: [], transcriptionParts: [], transcriptionOutputFormats: [], supportsRange: false, supportedOutputFormats: ['wav'] } } } });
     creative.setStage('song');
   });
   const generate = () => document.querySelector('[data-next-action="generate-song"]');

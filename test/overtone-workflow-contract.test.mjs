@@ -61,9 +61,10 @@ test('runtime identity authority is host-bound and has no legacy app-prefixed id
   assert.doesNotMatch(runtimeAuthority, /app\.nimi\.overtone|local-developer|ACCOUNT_CALLER_MODE_LOCAL_DEVELOPER_APP/);
 });
 
-test('renderer uses Kit base accent with app-owned Overtone variables', () => {
-  assert.match(mainSource, /accentPack="nimi-accent"/);
-  assert.match(stylesSource, /@import "@nimiplatform\/kit\/ui\/themes\/nimi-accent\.css"/);
+test('renderer uses Kit base theme with app-owned Overtone variables', () => {
+  assert.match(mainSource, /<NimiThemeProvider\b/);
+  assert.doesNotMatch(mainSource, /accentPack="nimi-accent"/);
+  assert.doesNotMatch(stylesSource, /@import "@nimiplatform\/kit\/ui\/themes\/nimi-accent\.css"/);
   assert.match(workspaceSource, /import '\.\/overtone\.css'/);
   assert.match(overtoneCssSource, /--nimi-action-primary-bg:\s*var\(--overtone-accent-primary\)/);
 });
@@ -85,7 +86,12 @@ test('workspace has no app-owned token, caller, connector, or model custody', ()
 
 test('readiness is derived from protected session posture and App AIConfig', () => {
   assert.match(readinessSource, /signal\.throwIfAborted\(\)/);
-  assert.match(readinessSource, /client\.aiConfig\.get\(\)/);
+  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.text\s*\}\)/);
+  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.music\s*\}\)/);
+  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.transcribe\s*\}\)/);
+  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.voiceConvert\s*\}\)/);
+  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.separate\s*\}\)/);
+  assert.doesNotMatch(readinessSource, /client\.aiConfig\.get\(\s*\)/);
   assert.match(readinessSource, /capabilityContract === 'text\.generate'/);
   assert.match(readinessSource, /musicCapabilityAvailable:\s*false/);
   assert.doesNotMatch(readinessSource, /listScenarioProfiles|listNimiRuntimeRouteOptions|inventory\.targets/);

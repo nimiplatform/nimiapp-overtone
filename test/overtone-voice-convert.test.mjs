@@ -6,7 +6,9 @@ const { createVoiceConvertVersions } = await loadSource('../src/overtone/runtime
 const { parseSongProject, writeProject } = await loadSource('../src/overtone/project-storage.ts');
 const { overtoneReducer } = await loadSource('../src/overtone/store.tsx');
 const { buildVoiceConvertTargetChoice, preparedVoiceTarget, selectionFrames } = await loadSource('../src/overtone/voice-convert-target.ts');
-const { separationSubmitRange } = await loadSource('../src/overtone/separation.ts');
+const { runSeparation, separationSubmitRange } = await loadSource('../src/overtone/separation.ts');
+const { runVoiceConvert } = await loadSource('../src/overtone/voice-convert.ts');
+const { probeReadiness } = await loadSource('../src/overtone/readiness.ts');
 
 const sha = letter => 'sha256:' + letter.repeat(64);
 const audio = (relativePath, sampleRateHz, channels, frameCount) => ({
@@ -287,4 +289,209 @@ test('a separation selection maps into the native domain without passing the con
   assert.deepEqual(separationSubmitRange({ startFrame: 48000 * 30, endFrame: 48000 * 40 }, source, 8451126), { startFrame: 1323000, endFrame: 1764000 });
   assert.deepEqual(separationSubmitRange({ startFrame: 48000 * 30, endFrame: source.frameCount }, source, 8451125), { startFrame: 1323000, endFrame: 8451125 });
   assert.throws(() => separationSubmitRange({ startFrame: source.frameCount - 1, endFrame: source.frameCount }, source, 8451125), /RANGE/);
+});
+
+test('runSeparation submits canonical Proto v1 inputs[] with string audioRange and explicit separate slotId through Kit and SDK', async () => {
+  const submittedSpecs = [];
+  const submittedOptions = [];
+  const mix = audio('recordings/mix44.wav', 44100, 2, 44100 * 10);
+  const stemArtifacts = [
+    { artifactId: 'stem-vocals', mimeType: 'audio/wav', sizeBytes: 44100 * 2 * 2 * 4 + 44, sha256: 'b'.repeat(64), durationMs: 2000, sampleRateHz: 44100, channels: 2, frameCount: 88200, bytes: [], width: 0, height: 0 },
+    { artifactId: 'stem-bg', mimeType: 'audio/wav', sizeBytes: 44100 * 2 * 2 * 4 + 44, sha256: 'c'.repeat(64), durationMs: 2000, sampleRateHz: 44100, channels: 2, frameCount: 88200, bytes: [], width: 0, height: 0 },
+  ];
+  const job = {
+    jobId: 'sep-job-v1', scenarioType: 'audio-separate', status: 'completed', progressPercent: 100,
+    progressCurrentStep: 0, progressTotalSteps: 0, reasonCode: 'action-executed', reasonDetail: '', traceId: 'trace',
+    createdAt: null, updatedAt: null, transcriptionText: '', artifacts: stemArtifacts,
+    audioSeparation: { vocalsArtifactId: 'stem-vocals', backgroundArtifactId: 'stem-bg' },
+  };
+  const assets = new Map();
+  const client = {
+    storage: {
+      assets: {
+        stat: async () => ({ ...mix, mediaType: mix.mimeType }),
+        list: async ({ prefix }) => ({ assets: [...assets.values()].filter(a => a.relativePath.startsWith(prefix)), nextCursor: '' }),
+        adoptArtifact: async ({ artifactId, relativePath }) => {
+          const item = stemArtifacts.find(entry => entry.artifactId === artifactId);
+          const asset = { relativePath: relativePath.replace('.asset', '.wav'), mediaType: item.mimeType, sizeBytes: item.sizeBytes, sha256: 'sha256:' + item.sha256 };
+          assets.set(asset.relativePath, asset);
+          return asset;
+        },
+        remove: async path => { assets.delete(path); },
+      },
+    },
+    ai: {
+      artifacts: { upload: async () => ({ artifactId: 'prepared-mix', mimeType: mix.mimeType, sizeBytes: mix.sizeBytes, audioInfo: { sampleRateHz: mix.sampleRateHz, channels: mix.channels, frameCount: mix.frameCount, durationMs: mix.durationMs } }) },
+      scenarioJobs: {
+        submit: async (spec, options) => { submittedSpecs.push(spec); submittedOptions.push(options); return { job }; },
+        get: async () => ({ job }),
+        subscribe: async () => ({ cancel: async () => {}, async *[Symbol.asyncIterator]() {} }),
+        cancel: async () => ({ job }),
+      },
+    },
+  };
+  const cache = { load: async () => ({ info: mix, peaks: [0.1], mimeType: 'audio/wav', sizeBytes: 8, sha256: sha('b') }), remove() {} };
+  const result = await runSeparation({
+    client, cache,
+    operation: { separationId: 'sep-1', projectId: 'project-one', title: 'Mix', sourceTakeId: 'take-mix', sourceAudio: mix, sourceRange: { startFrame: 44100, endFrame: 132300 }, requestedInstrumentParts: false, createdAt: 1 },
+    titles: { vocals: 'Vocals', background: 'Background', drums: 'Drums', bass: 'Bass', other: 'Other' },
+    signal: new AbortController().signal,
+    onPrepared: async () => {},
+    onJobUpdate() {},
+  });
+  assert.equal(result.takes.length, 2);
+  assert.equal(submittedSpecs.length, 1);
+  assert.deepEqual(submittedOptions[0]?.selection, { slotId: 'separate' });
+  assert.equal(submittedSpecs[0].type, 'audio-separate');
+  assert.equal('sourceAudio' in submittedSpecs[0], false);
+  assert.deepEqual(submittedSpecs[0].inputs, [{
+    role: 'source',
+    mediaKind: 'audio',
+    ref: { artifactId: 'prepared-mix' },
+    attributes: { audioRange: { startFrame: '44100', endFrame: '132300' } },
+  }]);
+});
+
+test('probeReadiness and runVoiceConvert validate canonical CapabilityProfile projections', async () => {
+  const voiceProfile = {
+    wireDialect: 'audiocpp.cli',
+    inputRoles: [
+      { role: 'source', mediaKind: 'audio', minItems: 1, maxItems: 1, maxItemBytes: 536870912, acceptedMimeTypes: ['audio/wav'], carrierMode: 'artifact_only' },
+      { role: 'reference', mediaKind: 'audio', minItems: 1, maxItems: 1, maxItemBytes: 536870912, acceptedMimeTypes: ['audio/wav'], carrierMode: 'artifact_only' },
+    ],
+    silentIgnoreFields: [],
+    detail: {
+      oneofKind: 'speech',
+      speech: {
+        supportedAudioFormats: ['wav'], supportedLanguages: [], supportsNativeStreaming: false, supportsLanguageSelection: false,
+        supportsTimestamps: false, supportsDiarization: false, supportsVoiceCloning: false, supportsLocalOnly: true,
+        supportedVoiceRefKinds: [], maxReferenceBytes: 536870912, maxReferenceDurationSeconds: 25,
+        minSemitoneShift: -12, maxSemitoneShift: 12, maxSourceDurationSeconds: 600,
+        supportsSemitoneShift: true, supportsRange: true,
+      },
+    },
+  };
+  const yue2Profile = {
+    wireDialect: 'audiocpp.cli',
+    inputRoles: [{ role: 'score', mediaKind: 'score', minItems: 0, maxItems: 1, maxItemBytes: 1048576, acceptedMimeTypes: ['text/vnd.abc'], carrierMode: 'artifact_only' }],
+    silentIgnoreFields: [],
+    detail: {
+      oneofKind: 'music',
+      music: {
+        lyricsMode: 'required', scoreMode: 'optional', maxDurationSeconds: 600, defaultDurationSeconds: 20,
+        supportsSeed: true, supportsInstrumental: false, supportsGeneratedScore: true,
+        scoreFormats: ['abc'], scoreConditioning: ['melody-only', 'melody-and-harmony'], maxScoreBytes: 1048576,
+        transcriptionParts: [], transcriptionOutputFormats: [], supportsRange: false, supportedOutputFormats: ['wav'],
+      },
+    },
+  };
+  const probedSlots = [];
+  const readiness = await probeReadiness({
+    aiConfig: {
+      get: async (query) => {
+        probedSlots.push(query?.slotId);
+        if (query?.slotId === 'text') {
+          return { effectiveSelections: [{ capabilityContract: 'text.generate', state: 'ready', resource: null, reasons: [] }] };
+        }
+        if (query?.slotId === 'music') {
+          return { effectiveSelections: [{ capabilityContract: 'music.generate', state: 'ready', capabilityProfile: yue2Profile, resource: { oneofKind: 'local', local: { capabilityProfile: yue2Profile } }, reasons: [] }] };
+        }
+        if (query?.slotId === 'voice-convert') {
+          return { effectiveSelections: [{ capabilityContract: 'audio.voice.convert', state: 'ready', resource: { oneofKind: 'local', local: { capabilityProfile: voiceProfile } }, reasons: [] }] };
+        }
+        return { effectiveSelections: [] };
+      },
+    },
+  }, new AbortController().signal);
+  assert.deepEqual(probedSlots, ['text', 'music', 'transcribe', 'voice-convert', 'separate']);
+  assert.equal(readiness.runtimeStatus, 'ready');
+  assert.equal(readiness.musicCapabilityProfile?.detail?.oneofKind, 'music');
+  assert.equal(readiness.musicCapabilityProfile?.detail?.music?.scoreMode, 'optional');
+  assert.equal(readiness.voiceConvertCapabilityProfile?.detail?.oneofKind, 'speech');
+  assert.equal(readiness.voiceConvertCapabilityProfile?.detail?.speech?.maxReferenceDurationSeconds, 25);
+
+  const longRef = audio('recordings/long-ref.wav', 44100, 1, 44100 * 30);
+  const voiceClient = profile => ({
+    aiConfig: {
+      get: async (query) => {
+        assert.deepEqual(query, { slotId: 'voice-convert' });
+        return { effectiveSelections: [{ capabilityContract: 'audio.voice.convert', state: 'ready', capabilityProfile: profile, resource: null, reasons: [] }] };
+      },
+    },
+    storage: { assets: { stat: async () => { throw new Error('must reject before stat'); } } },
+    ai: { artifacts: {}, scenarioJobs: {} },
+  });
+  const baseSubmit = (overrides = {}) => ({
+    clientSubmissionId: 'vc-check', projectId: 'project-one', title: 'Voice',
+    sourceTakeId: 'take-source', sourceAudio, sourceRange: { startFrame: 0, endFrame: sourceAudio.frameCount },
+    targetChoice: { kind: 'reference-audio' }, targetTakeId: 'take-target', targetAudio,
+    retainedAccompanimentTakeId: 'take-accomp', retainedAccompaniment: accompanimentAudio, createdAt: 1, ...overrides,
+  });
+  await assert.rejects(runVoiceConvert({ client: voiceClient(voiceProfile), cache: { load: async () => {}, remove() {} }, operation: baseSubmit({ targetAudio: longRef }), mixTitle: 'Mix', signal: new AbortController().signal, onPrepared: async () => {}, onJobUpdate() {} }), /VOICE_CONVERT_CONFIGURATION/);
+  await assert.rejects(runVoiceConvert({ client: voiceClient({ ...voiceProfile, inputRoles: [voiceProfile.inputRoles[0]] }), cache: { load: async () => {}, remove() {} }, operation: baseSubmit(), mixTitle: 'Mix', signal: new AbortController().signal, onPrepared: async () => {}, onJobUpdate() {} }), /VOICE_CONVERT_CONFIGURATION/);
+  await assert.rejects(runVoiceConvert({ client: voiceClient(voiceProfile), cache: { load: async () => {}, remove() {} }, operation: baseSubmit({ semitoneShift: 15 }), mixTitle: 'Mix', signal: new AbortController().signal, onPrepared: async () => {}, onJobUpdate() {} }), /VOICE_CONVERT_CONFIGURATION/);
+
+  // Verify runVoiceConvert submits explicit selection: { slotId: 'voice-convert' }
+  const voiceSubmitted = [];
+  const audioByPath = new Map([
+    [sourceAudio.relativePath, { audio: sourceAudio, artifactId: 'src-art' }],
+    [accompanimentAudio.relativePath, { audio: accompanimentAudio, artifactId: 'acc-art' }],
+    [targetAudio.relativePath, { audio: targetAudio, artifactId: 'ref-art' }],
+  ]);
+  const submitClient = {
+    aiConfig: {
+      get: async (query) => {
+        assert.deepEqual(query, { slotId: 'voice-convert' });
+        return { effectiveSelections: [{ capabilityContract: 'audio.voice.convert', state: 'ready', capabilityProfile: voiceProfile, resource: null, reasons: [] }] };
+      },
+    },
+    storage: {
+      assets: {
+        stat: async (relativePath) => {
+          const entry = audioByPath.get(relativePath);
+          return { ...entry.audio, mediaType: entry.audio.mimeType };
+        },
+      },
+    },
+    ai: {
+      artifacts: {
+        upload: async ({ source }) => {
+          const entry = audioByPath.get(source.relativePath);
+          return {
+            artifactId: entry.artifactId,
+            mimeType: entry.audio.mimeType,
+            sizeBytes: entry.audio.sizeBytes,
+            audioInfo: {
+              sampleRateHz: entry.audio.sampleRateHz,
+              channels: entry.audio.channels,
+              frameCount: entry.audio.frameCount,
+              durationMs: entry.audio.durationMs,
+            },
+          };
+        },
+      },
+      scenarioJobs: {
+        submit: async (spec, options) => {
+          voiceSubmitted.push({ spec, options });
+          throw new Error('VOICE_CONVERT_SUBMIT_CAPTURED');
+        },
+      },
+    },
+  };
+  await assert.rejects(
+    runVoiceConvert({
+      client: submitClient,
+      cache: { load: async () => {}, remove() {} },
+      operation: baseSubmit(),
+      mixTitle: 'Mix',
+      signal: new AbortController().signal,
+      onPrepared: async () => {},
+      onJobUpdate() {},
+    }),
+    /VOICE_CONVERT_SUBMIT_CAPTURED/,
+  );
+  assert.equal(voiceSubmitted.length, 1);
+  assert.equal(voiceSubmitted[0].spec.type, 'audio-voice-convert');
+  assert.deepEqual(voiceSubmitted[0].options?.selection, { slotId: 'voice-convert' });
+  assert.equal(voiceSubmitted[0].options?.clientSubmissionId, 'vc-check');
 });

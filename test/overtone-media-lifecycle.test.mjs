@@ -101,11 +101,12 @@ test('music connection loss stops observation while an explicit stop cancels the
     const scope = new AbortController();
     const jobSignals = createMusicJobSignals(scope.signal);
     const canceled = [];
+    const submittedOptions = [];
     let job = { jobId: 'music-job', scenarioType: 'music-generate', status: 'running', progressPercent: 20,
       progressCurrentStep: 1, progressTotalSteps: 5, reasonCode: 'action-executed', reasonDetail: '', traceId: 'trace',
       createdAt: null, updatedAt: null, transcriptionText: '', artifacts: [] };
     const client = { ai: { scenarioJobs: {
-      submit: async () => ({ job }),
+      submit: async (_spec, options) => { submittedOptions.push(options); return { job }; },
       get: async () => ({ job }),
       subscribe: async () => ({ cancel: async () => {}, async *[Symbol.asyncIterator]() {} }),
       cancel: async id => {
@@ -128,6 +129,8 @@ test('music connection loss stops observation while an explicit stop cancels the
     });
     await assert.rejects(pending);
     assert.equal(signaled, true);
+    assert.deepEqual(submittedOptions[0]?.selection, { slotId: 'music' });
+    assert.equal(submittedOptions[0]?.clientSubmissionId, 'author-action');
     assert.deepEqual(canceled, action === 'stop' ? ['music-job'] : []);
     assert.equal(job.status, action === 'stop' ? 'canceled' : 'running');
   }

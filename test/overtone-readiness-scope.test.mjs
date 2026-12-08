@@ -10,17 +10,47 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { useReadiness } = await loadSource('../src/overtone/use-readiness.ts');
+const { probeReadiness } = await loadSource('../src/overtone/readiness.ts');
 function Readiness({ client, signal, publish, reloadKey = 0 }) {
   useReadiness(client, signal, publish, reloadKey);
   return null;
 }
 const deferred = () => { let resolve, reject; const promise = new Promise((ok, fail) => { resolve = ok; reject = fail; }); return { promise, resolve, reject }; };
+const DECLARED_SLOTS = ['text', 'music', 'transcribe', 'voice-convert', 'separate'];
 const ready = { effectiveSelections: [{ capabilityContract: 'text.generate', state: 'ready' }] };
 let root;
 test.beforeEach(() => { root = createRoot(document.getElementById('root')); });
 test.afterEach(async () => { await act(async () => root.unmount()); });
 test.after(() => dom.window.close());
 const render = props => act(async () => root.render(React.createElement(Readiness, props)));
+
+test('probeReadiness queries all five declared non-main slots via aiConfig.get({ slotId })', async () => {
+  const seenSlotIds = [];
+  const bySlot = {
+    text: [{ capabilityContract: 'text.generate', state: 'ready' }],
+    music: [{ capabilityContract: 'music.generate', state: 'ready' }],
+    transcribe: [{ capabilityContract: 'music.transcribe', state: 'ready' }],
+    'voice-convert': [{ capabilityContract: 'audio.voice.convert', state: 'ready' }],
+    separate: [{ capabilityContract: 'audio.separate', state: 'ready' }],
+  };
+  const snapshot = await probeReadiness({
+    aiConfig: {
+      async get(query) {
+        assert.ok(query && typeof query.slotId === 'string', 'slotId must be explicitly provided');
+        assert.notEqual(query.slotId, 'main', 'must not default to main slot');
+        seenSlotIds.push(query.slotId);
+        return { effectiveSelections: bySlot[query.slotId] ?? [] };
+      },
+    },
+  }, new AbortController().signal);
+  assert.deepEqual(seenSlotIds, DECLARED_SLOTS);
+  assert.equal(snapshot.runtimeStatus, 'ready');
+  assert.equal(snapshot.textCapabilityAvailable, true);
+  assert.equal(snapshot.musicCapabilityAvailable, true);
+  assert.equal(snapshot.musicTranscriptionAvailable, true);
+  assert.equal(snapshot.voiceConvertAvailable, true);
+  assert.equal(snapshot.audioSeparateAvailable, true);
+});
 
 test('disconnect drops pending readiness without publishing an abort error or refreshing a closed scope', async () => {
   const controller = new AbortController();
@@ -29,11 +59,11 @@ test('disconnect drops pending readiness without publishing an abort error or re
   let calls = 0;
   const props = { client: { aiConfig: { get() { calls++; return pending.promise; } } }, signal: controller.signal, publish: value => snapshots.push(value) };
   await render(props);
-  assert.equal(calls, 1);
+  assert.equal(calls, DECLARED_SLOTS.length);
   await act(async () => { controller.abort(); pending.resolve(ready); });
   await act(async () => { window.dispatchEvent(new dom.window.Event('focus')); document.dispatchEvent(new dom.window.Event('visibilitychange')); });
   await render({ ...props, reloadKey: 1 });
-  assert.equal(calls, 1);
+  assert.equal(calls, DECLARED_SLOTS.length);
   assert.deepEqual(snapshots, []);
 });
 
@@ -42,7 +72,7 @@ test('replacement scope keeps its own readiness and discards a late old failure'
   const snapshots = [];
   const publish = value => snapshots.push(value);
   await render({ client: { aiConfig: { get: () => pending.promise } }, signal: new AbortController().signal, publish });
-  await render({ client: { aiConfig: { get: async () => ready } }, signal: new AbortController().signal, publish });
+  await render({ client: { aiConfig: { get: async (query) => (query?.slotId === 'text' ? ready : { effectiveSelections: [] }) } }, signal: new AbortController().signal, publish });
   await act(async () => pending.reject(new Error('old connection failed')));
   assert.equal(snapshots.length, 1);
   assert.equal(snapshots[0].runtimeStatus, 'ready');
@@ -53,12 +83,12 @@ test('active-scope failures remain visible and explicit retry can refresh them',
   let fail = true;
   let calls = 0;
   const snapshots = [];
-  const props = { client: { aiConfig: { async get() { calls++; if (fail) throw new Error('current connection failed'); return ready; } } }, signal: new AbortController().signal, publish: value => snapshots.push(value) };
+  const props = { client: { aiConfig: { async get(query) { calls++; if (fail) throw new Error('current connection failed'); return query?.slotId === 'text' ? ready : { effectiveSelections: [] }; } } }, signal: new AbortController().signal, publish: value => snapshots.push(value) };
   await render(props);
   assert.equal(snapshots[0].runtimeStatus, 'unavailable');
   assert.equal(snapshots[0].runtimeErrorMessage, 'current connection failed');
   fail = false;
   await render({ ...props, reloadKey: 1 });
-  assert.equal(calls, 2);
+  assert.equal(calls, DECLARED_SLOTS.length * 2);
   assert.equal(snapshots[1].runtimeStatus, 'ready');
 });
