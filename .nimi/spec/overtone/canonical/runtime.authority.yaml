@@ -66,7 +66,7 @@ units:
     kind: rule
     title: Protected music generation
     modality: must
-    statement: Submit music.generate through the protected SDK Scenario Job adapter and Kit runRuntimeMusicGenerate. Use current musicInput profiles for exact legal combinations of lyrics, duration up to the Runtime ceiling, seed, instrumental intent and score format or conditioning; missing projections mean unknown, and Runtime revalidates every request. Persist clientSubmissionId before Submit. Do not infer support from model labels, expose native model paths or forward unsupported fields.
+    statement: Submit music.generate through the protected SDK Scenario Job adapter and Kit runRuntimeMusicGenerate. Use current CapabilityProfile projections for exact legal combinations of lyrics, duration up to the Runtime ceiling, seed, instrumental intent and score format or conditioning; missing projections mean unknown, and Runtime revalidates every request. Persist clientSubmissionId before Submit. Do not infer support from model labels, expose native model paths or forward unsupported fields.
     condition: When submitting music generation.
     failure: Preserve the draft and display the typed failure without creating a SongTake.
     relations:

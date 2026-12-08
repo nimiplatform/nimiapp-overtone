@@ -50,7 +50,7 @@ units:
     kind: rule
     title: Music generation from the author draft
     modality: must
-    statement: Require an App music intent and author inputs satisfying the selected Runtime musicInput profile before explicit submission. Compose a textual prompt from the brief and optional style tags, or use the explicitly selected immutable score document with a bounded generation budget; require lyrics only when the selected profile requires them. Create a new take only from completed Runtime output with adopted and validated canonical audio, and never infer supported inputs from model labels.
+    statement: Require an App music intent and author inputs satisfying the selected Runtime CapabilityProfile before explicit submission. Compose a textual prompt from the brief and optional style tags, or use the explicitly selected immutable score document with a bounded generation budget; require lyrics only when the selected profile requires them. Create a new take only from completed Runtime output with adopted and validated canonical audio, and never infer supported inputs from model labels.
     condition: When the author requests a new generated take.
     failure: Preserve the author draft, show the missing configuration or typed execution failure, and create no substitute take.
     relations:
