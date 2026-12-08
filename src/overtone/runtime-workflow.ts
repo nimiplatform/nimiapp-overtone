@@ -5,6 +5,7 @@ import type { RuntimeVoiceConvertResult } from '@nimiplatform/kit/features/gener
 import { makeId, sameProjectAudio, type AudioInfoFacts, type DerivedAudioRecord, type OwnedAsset, type ProjectAudio, type RecoverableMusicResult, type RecoverableVoiceConvert, type ScoreDocument, type SongTake, type VoiceConvertDerivation } from './types.js';
 import { MusicAudioCache, waitForAbort } from './media-cache.js';
 import { projectWaveform, renderProjectMix } from './pcm-media.js';
+import { OVERTONE_AI_SLOTS } from './readiness.js';
 
 export const TEXT_WAIT_TIMEOUT_MS = 90_000;
 export interface RuntimeTextGenerationInput {
@@ -23,6 +24,7 @@ export async function generateRuntimeText(input: RuntimeTextGenerationInput): Pr
     signal.throwIfAborted();
     const opening = input.client.ai.text.streamTurn({
       messages: [{ role: 'system', text: input.system }, { role: 'user', text: input.input }],
+      selection: { slotId: OVERTONE_AI_SLOTS.text },
       ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
       ...(input.maxTokens !== undefined ? { maxTokens: input.maxTokens } : {}),
     });
@@ -112,7 +114,11 @@ export async function generateRuntimeMusic(input: {
     submit: (spec, options) => ai.scenarioJobs.submit(spec, { ...options, clientSubmissionId: operation.clientSubmissionId }),
   } };
   const result = await runRuntimeMusicGenerate({
-    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(capturedAI) }, appId: 'nimi.overtone',
+    runtime: {
+      ai: createNimiLocalAppRuntimeScenarioJobClient(capturedAI, {
+        selection: { slotId: OVERTONE_AI_SLOTS.music },
+      }),
+    }, appId: 'nimi.overtone',
     prompt: operation.promptSnapshot, lyrics: operation.lyricsSnapshot, durationSeconds: operation.targetDurationSeconds,
     ...(operation.seed !== undefined ? { seed: operation.seed } : {}),
     ...(operation.instrumental !== undefined ? { instrumental: operation.instrumental } : {}),

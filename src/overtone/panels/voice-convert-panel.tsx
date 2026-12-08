@@ -47,14 +47,20 @@ export function VoiceConvertPanel() {
   const accompaniment = takes.find(take => take.takeId === accompanimentTakeId);
   // Overtone's target voice is always another project recording; a profile
   // without the reference-audio carrier leaves this action unavailable.
-  const profile = readiness.voiceConvertInput?.find(item => item.sourceKinds.includes('singing') && item.targetKinds.includes('reference-audio'));
+  const voiceConvertCapability = readiness.voiceConvertCapabilityProfile;
+  const speechProfile = voiceConvertCapability?.detail?.oneofKind === 'speech' ? voiceConvertCapability.detail.speech : undefined;
+  const hasSourceAudio = Boolean(voiceConvertCapability?.inputRoles.some(role => role.role === 'source' && role.mediaKind === 'audio'));
+  const hasReferenceAudio = Boolean(voiceConvertCapability?.inputRoles.some(role => role.role === 'reference' && role.mediaKind === 'audio'));
+  const profile = speechProfile && hasSourceAudio && hasReferenceAudio ? speechProfile : undefined;
   const available = Boolean(readiness.voiceConvertAvailable && profile);
   const busy = Boolean(stage); const otherBusy = Object.keys(activeJobs).length > 0 || (!stage && persistence.operationCount > 0) || persistence.maintenance.busy;
 
+  const minSemitoneShift = profile?.minSemitoneShift ?? -12;
+  const maxSemitoneShift = profile?.maxSemitoneShift ?? 12;
   const semitoneText = semitone.trim();
   const semitoneValid = semitoneText === '' || (Number.isInteger(Number(semitoneText))
-    && Number(semitoneText) >= (profile?.supportsSemitoneShift ? profile.minSemitoneShift : -12)
-    && Number(semitoneText) <= (profile?.supportsSemitoneShift ? profile.maxSemitoneShift : 12)
+    && Number(semitoneText) >= minSemitoneShift
+    && Number(semitoneText) <= maxSemitoneShift
     && (profile?.supportsSemitoneShift ?? true));
   const secondsValid = (value: string) => value.trim() === '' || (Number.isFinite(Number(value)) && Number(value) >= 0);
   const sourceRange = source && secondsValid(start) && secondsValid(end) ? selectionFrames(source.audio, rangeMode, start, end) : null;
@@ -172,7 +178,7 @@ export function VoiceConvertPanel() {
           <SelectField value={accompanimentTakeId} disabled={busy || otherBusy} placeholder={t('Overtone.voiceConvert.choose')} options={takes.filter(take => take.takeId !== sourceTakeId).map(take => ({ value: take.takeId, label: take.title }))} onChange={event => setAccompanimentTakeId(event.currentTarget.value)} />
         </FieldShell>
         {profile?.supportsSemitoneShift || semitoneText ? <FieldShell label={t('Overtone.voiceConvert.semitone')} message={semitoneValid ? t('Overtone.voiceConvert.semitoneHint') : t('Overtone.voiceConvert.semitoneInvalid')} messageTone={semitoneValid ? undefined : 'warning'}>
-          <TextField type="number" step={1} min={profile?.supportsSemitoneShift ? profile.minSemitoneShift : -12} max={profile?.supportsSemitoneShift ? profile.maxSemitoneShift : 12}
+          <TextField type="number" step={1} min={minSemitoneShift} max={maxSemitoneShift}
             value={semitone} disabled={busy || otherBusy} onChange={event => setSemitone(event.currentTarget.value)} aria-label={t('Overtone.voiceConvert.semitone')} />
         </FieldShell> : null}
         <Button tone="primary" size="sm" data-testid="voice-convert-run" data-next-action="voice-convert"

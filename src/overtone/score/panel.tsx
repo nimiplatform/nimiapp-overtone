@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useOvertoneSession } from '../../shell/auth/app-session.js';
 import { useOvertoneActions, useOvertoneState, useOvertonePersistence } from '../store.js';
 import { readOwnedAsset } from '../runtime-workflow.js';
+import { MAX_MUSIC_DURATION_SECONDS } from '../exploration.js';
 import { makeId, type ScoreDocument } from '../types.js';
 import { listABCVoices, parseABCLeadSheet, serializeABCLeadSheet } from './abc.js';
 import { draftFromMidi, listMidiTracks } from './midi.js';
@@ -39,7 +40,9 @@ export function ScorePanel() {
   const picker = useRef<HTMLInputElement>(null); const notation = useRef<HTMLDivElement>(null);
   const selected = project?.scores.find(score => score.scoreId === project.selectedScoreId);
   const generationBusy = Object.keys(activeJobs).length > 0 || persistence.operationCount > 0 || persistence.maintenance.busy;
-  const profile = readiness.musicInput?.generation.find(item => item.scoreMode === 'required');
+  const musicProfile = readiness.musicCapabilityProfile?.detail?.oneofKind === 'music' ? readiness.musicCapabilityProfile.detail.music : undefined;
+  const profile = musicProfile && (musicProfile.scoreMode === 'optional' || musicProfile.scoreMode === 'required') ? musicProfile : undefined;
+  const maxDurationSeconds = profile?.maxDurationSeconds ?? MAX_MUSIC_DURATION_SECONDS;
   useEffect(() => {
     const controller = new AbortController();
     setSource(''); setMidi(null); setDraft(null); setConversion(null); setError('');
@@ -130,7 +133,7 @@ export function ScorePanel() {
         </div>
         {!profile?.scoreFormats.includes(selected.format) ? <p>{t('Overtone.score.configurationNeeded')}</p> : <FieldShell label={t('Overtone.score.budget')}>
           <SelectField value={String(project?.scoreBudgetSeconds ?? 20)} disabled={generationBusy}
-            options={[20, 60, 120, 180].filter(seconds => seconds <= profile.maxDurationSeconds).map(seconds => ({ value: String(seconds), label: t('Overtone.score.seconds', { count: seconds }) }))}
+            options={[20, 60, 120, 180].filter(seconds => seconds <= maxDurationSeconds).map(seconds => ({ value: String(seconds), label: t('Overtone.score.seconds', { count: seconds }) }))}
             onChange={event => setScoreBudget(Number(event.currentTarget.value))} />
         </FieldShell>}
         <p className="ot-score-help">{t('Overtone.score.regenerationHint')}</p>

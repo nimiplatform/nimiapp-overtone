@@ -10,7 +10,7 @@ export const overtoneI18nResources = {
   "en": {
     "translation": {
       "Overtone": {
-        "session": { "signOutHint": "Save before signing out. Unsaved edits remain only in this page.", "offlineDraft": "Unsaved edits remain in this page. Reconnect and explicitly retry saving. Signing out or closing the page discards them." },
+        "session": { "signOutHint": "Save before signing out. Unsaved edits remain only in this page.", "offlineDraft": "Unsaved edits remain in this page. Reconnect and explicitly retry saving. Signing out or closing the page discards them.", "signIn": "Sign in to Nimi", "signOut": "Sign out", "connect": "Connect Runtime", "disconnect": "Disconnect", "connecting": "Connecting to your Nimi Runtime…", "checking": "Checking session…", "signedOut": "Sign in with your Nimi account to connect your personal Runtime.", "disconnected": "Your personal Runtime is currently disconnected." },
         "transcription": {
           "title": "Find the score in a recording", "intro": "Make an editable score draft from a recording. Notes and chords are estimates; lyrics need to be provided separately. Compare the draft with the original before making a new arrangement.",
           "source": "Recording: {{title}}", "selectRecording": "Select one of your saved recordings first.",
@@ -650,7 +650,7 @@ export const overtoneI18nResources = {
   "zh": {
     "translation": {
       "Overtone": {
-        "session": { "signOutHint": "退出账号前请保存，未保存改动只留在此页面。", "offlineDraft": "未保存的改动仍留在当前页。重连后请重试保存；退出账号或关闭页面会清除这些改动。" },
+        "session": { "signOutHint": "退出账号前请保存，未保存改动只留在此页面。", "offlineDraft": "未保存的改动仍留在当前页。重连后请重试保存；退出账号或关闭页面会清除这些改动。", "signIn": "登录 Nimi", "signOut": "退出账号", "connect": "连接 Runtime", "disconnect": "断开连接", "connecting": "正在连接 Nimi Runtime…", "checking": "正在检查会话…", "signedOut": "登录你的 Nimi 账号以连接个人 Runtime。", "disconnected": "个人 Runtime 当前未连接。" },
         "transcription": {
           "title": "从录音提取乐谱", "intro": "从录音中提取可编辑的乐谱草稿。音符与和弦由模型估算，歌词需另行填写。改编前请先对照原曲核实。",
           "source": "当前录音：{{title}}", "selectRecording": "请先选中一段已保存的录音。",

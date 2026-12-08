@@ -7,7 +7,7 @@ import { useOvertoneSession } from '../../shell/auth/app-session.js';
 import { createMusicJobSignals, createMusicVersion, generateRuntimeMusic, SKETCH_DURATION_SECONDS } from '../runtime-workflow.js';
 import { useOvertonePersistence, useOvertoneActions, useOvertoneState, useAudioCache } from '../store.js';
 import { makeId, scoreSourceTakeId, type GenerationJob, type RecoverableMusicResult } from '../types.js';
-import { buildMusicPrompt, musicInputValid } from '../exploration.js';
+import { buildMusicPrompt, MAX_MUSIC_DURATION_SECONDS, musicInputValid } from '../exploration.js';
 import { useExploration, useMusicIntent } from '../exploration-context.js';
 import { OvertoneIcon } from './icons.js';
 import { fullSongDraftValid, fullSongInput, songFallsShort } from '../full-song.js';
@@ -48,14 +48,20 @@ export function GeneratePanel() {
   const lyrics = songInput?.lyrics ?? (project?.lyrics?.text.trim() || '');
   const inputScore = song ? undefined : project?.scores.find(score => score.scoreId === project.generationScoreId);
   const prompt = songInput?.prompt ?? (brief ? buildMusicPrompt(brief, styleTags, intent.energy, intent.surprise) : inputScore ? 'Create a new arrangement from the supplied musical score.' : '');
-  const profile = readiness.musicInput?.generation.find(item => item.scoreMode === (inputScore ? 'required' : 'unsupported'));
-  const durationSeconds = inputScore ? project?.scoreBudgetSeconds ?? 20 : song?.durationSeconds ?? sketchBudget ?? profile?.defaultDurationSeconds ?? SKETCH_DURATION_SECONDS;
-  const budgetValid = !!profile && Number.isInteger(durationSeconds) && durationSeconds > 0 && durationSeconds <= profile.maxDurationSeconds;
+  const musicProfile = readiness.musicCapabilityProfile?.detail?.oneofKind === 'music' ? readiness.musicCapabilityProfile.detail.music : undefined;
+  const scoreSupported = Boolean(musicProfile && (musicProfile.scoreMode === 'optional' || musicProfile.scoreMode === 'required'));
+  const profile = inputScore ? (scoreSupported ? musicProfile : undefined) : (musicProfile && musicProfile.scoreMode !== 'required' ? musicProfile : undefined);
+  const maxDurationSeconds = profile?.maxDurationSeconds ?? MAX_MUSIC_DURATION_SECONDS;
+  const defaultDurationSeconds = profile?.defaultDurationSeconds ?? SKETCH_DURATION_SECONDS;
+  const scoreRole = readiness.musicCapabilityProfile?.inputRoles.find(role => role.role === 'score' && role.mediaKind === 'score');
+  const maxScoreBytes = profile?.maxScoreBytes ?? scoreRole?.maxItemBytes ?? 1024 * 1024;
+  const durationSeconds = inputScore ? project?.scoreBudgetSeconds ?? 20 : song?.durationSeconds ?? sketchBudget ?? defaultDurationSeconds;
+  const budgetValid = !!profile && Number.isInteger(durationSeconds) && durationSeconds > 0 && durationSeconds <= maxDurationSeconds;
   const seed = seedInput.trim() ? Number(seedInput) : undefined;
   const seedValid = seed === undefined || (profile?.supportsSeed && Number.isSafeInteger(seed) && seed >= 0 && seed <= 4294967295);
   const hasRecoverable = project?.recoverableResults?.some(result => result.promptSnapshot === prompt && result.lyricsSnapshot === lyrics) ?? false;
-  const canGenerate = Boolean(!persistence.maintenance.busy && persistence.operationCount === 0 && seedValid && budgetValid && profile && musicInputValid(prompt, lyrics, profile) && readiness.musicCapabilityAvailable && profile
-    && (!inputScore || profile.scoreFormats.includes(inputScore.format))
+  const canGenerate = Boolean(!persistence.maintenance.busy && persistence.operationCount === 0 && seedValid && budgetValid && profile && musicInputValid(prompt, lyrics, profile) && readiness.musicCapabilityAvailable
+    && (!inputScore || (profile.scoreFormats.includes(inputScore.format) && inputScore.asset.sizeBytes <= maxScoreBytes))
     && (song ? songValid && !creative.songCandidate && !creative.arranging : inputScore || !creative.ideaDirty));
   const nextExplore = !inputScore && !generating && creative.ideaDirty && !creative.proposalsCurrent;
   const nextApply = !inputScore && !generating && creative.proposalsCurrent && creative.chosen !== creative.focusedDirection;
@@ -181,8 +187,8 @@ export function GeneratePanel() {
         <Button tone="ghost" size="sm" onClick={creative.restoreAppliedIdea}>{t('Overtone.playground.keepDirection')}</Button></div>
         : !nextApply && !canGenerate && !generating && (!brief?.description.trim() || !lyrics || readiness.musicCapabilityAvailable)
           ? <NimiText role="helper">{t(!brief?.description.trim() ? 'Overtone.playground.needDirection' : !lyrics ? 'Overtone.playground.needLyrics' : 'Overtone.playground.invalidInput')}</NimiText> : null}
-      {!inputScore && !song && profile ? <FieldShell label={t('Overtone.score.budget')} message={t('Overtone.generate.budgetHint', { seconds: profile.defaultDurationSeconds })}>
-        <TextField type="number" min={1} max={profile.maxDurationSeconds} step={1} value={durationSeconds} disabled={generating} onChange={event => setSketchBudget(Number(event.target.value))} />
+      {!inputScore && !song && profile ? <FieldShell label={t('Overtone.score.budget')} message={t('Overtone.generate.budgetHint', { seconds: defaultDurationSeconds })}>
+        <TextField type="number" min={1} max={maxDurationSeconds} step={1} value={durationSeconds} disabled={generating} onChange={event => setSketchBudget(Number(event.target.value))} />
       </FieldShell> : null}
       {profile?.lyricsMode === 'unsupported' && lyrics.trim() ? <InlineAlert tone="warning">{t('Overtone.generate.lyricsUnsupported')}</InlineAlert> : null}
       {notice ? <p className="ot-song-result-notice" role="status">{notice}</p> : null}

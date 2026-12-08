@@ -237,15 +237,16 @@ label.ot-prompt-field:focus-within{box-shadow:none}
 .overtone-trim-error{color:var(--nimi-status-danger)}
 .overtone-section,.overtone-field-stack{display:grid;gap:10px}
 .ot-ai-config-content{gap:16px;padding-bottom:20px}
+.ot-ai-config{display:grid;gap:12px}
 .ot-ai-config h2{font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--ot-ink)}
-.ot-ai-config [data-nimi-model-config-current-machine-local-action]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 14px;background:var(--ot-blue-soft);border-radius:12px}
-.ot-ai-config [data-nimi-model-config-current-machine-local-action]>p{order:1;flex:1 1 200px;min-width:0}
-.ot-ai-config [data-nimi-model-config-current-machine-local-action]>button{order:2;flex-shrink:0}
-.ot-ai-config [data-nimi-model-config-current-machine-local-action]>div{order:3;flex:1 1 100%}
-.ot-ai-config [data-nimi-model-config-capability-grid]{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ot-ai-config [data-nimi-model-config-capability-grid]>[data-nimi-model-config-capability]{margin-top:0;height:100%;padding:14px;border-radius:12px}
-.ot-ai-config [data-nimi-model-config-capability-grid]>[data-nimi-model-config-capability]>span:first-child{border-radius:50%}
-@media(max-width:560px){.ot-ai-config [data-nimi-model-config-capability-grid]{grid-template-columns:1fr}}
+.ot-ai-slot-list{display:grid;gap:10px}
+.ot-ai-slot-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:12px;background:var(--ot-surface);border:1px solid var(--ot-line)}
+.ot-ai-slot-row__info{display:grid;gap:4px;flex:1 1 220px;min-width:0}
+.ot-ai-slot-row__head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ot-ai-slot-row__head strong{font-size:13px;font-weight:650}
+.ot-ai-slot-status{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--ot-selected);color:var(--ot-muted)}
+.ot-ai-slot-status[data-ready="true"]{color:var(--nimi-status-success)}
+.ot-ai-slot-row__control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ot-ai-settings-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--nimi-status-danger);margin-left:7px;vertical-align:2px}
 .overtone-section__heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .overtone-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

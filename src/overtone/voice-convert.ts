@@ -2,6 +2,7 @@ import { createNimiLocalAppRuntimeScenarioJobClient, type NimiAppRuntimeClient }
 import type { ScenarioJob } from '@nimiplatform/sdk/runtime/generated';
 import { observeRuntimeVoiceConversion, runRuntimeVoiceConvert, type RuntimeVoiceConvertInput, type RuntimeVoiceConvertResult } from '@nimiplatform/kit/features/generation/runtime';
 import { adoptVoiceConversion, createVoiceConvertVersions, musicJobWorkSignal, type AdoptedVoiceConversion } from './runtime-workflow.js';
+import { effectiveCapabilityProfile, OVERTONE_AI_SLOTS } from './readiness.js';
 import { preparedVoiceTarget, validFrameRange } from './voice-convert-target.js';
 import type { MusicAudioCache } from './media-cache.js';
 import { sameProjectAudio, type RecoverableVoiceConvert, type SongTake, type VoiceConvertTargetChoice, type VoiceConvertTargetVoice } from './types.js';
@@ -20,7 +21,7 @@ function protectedScenarioJobs(client: Client, clientSubmissionId: string) {
   return createNimiLocalAppRuntimeScenarioJobClient({ ...api, scenarioJobs: { ...api.scenarioJobs,
     submit: (spec: Parameters<typeof api.scenarioJobs.submit>[0], options?: Parameters<typeof api.scenarioJobs.submit>[1]) =>
       api.scenarioJobs.submit(spec, { ...options, clientSubmissionId }),
-  } });
+  } }, { selection: { slotId: OVERTONE_AI_SLOTS.voiceConvert } });
 }
 
 // @nimi-authority: rule.overtone.runtime.r005
@@ -35,11 +36,15 @@ export async function runVoiceConvert(input: {
   const { client, operation } = input;
   const signal = musicJobWorkSignal(input.signal, input.cancelSignal); signal.throwIfAborted();
   const choice = operation.targetChoice;
-  const selection = (await client.aiConfig.get()).effectiveSelections.find(item => item.capabilityContract === 'audio.voice.convert');
-  const resource = selection?.resource;
-  const profiles = resource?.oneofKind === 'local' ? resource.local.musicInput?.voiceConvert
-    : resource?.oneofKind === 'cloud' ? resource.cloud.target?.musicInput?.voiceConvert : undefined;
-  const profile = profiles?.find(item => item.sourceKinds.includes('singing') && item.targetKinds.includes('reference-audio'));
+  const selection = (await client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.voiceConvert })).effectiveSelections.find(item => item.capabilityContract === 'audio.voice.convert');
+  const capabilityProfile = effectiveCapabilityProfile(selection);
+  const speech = capabilityProfile?.detail?.oneofKind === 'speech' ? capabilityProfile.detail.speech : undefined;
+  const sourceRole = capabilityProfile?.inputRoles.find(role => role.role === 'source' && role.mediaKind === 'audio');
+  const referenceRole = capabilityProfile?.inputRoles.find(role => role.role === 'reference' && role.mediaKind === 'audio');
+  const maxSourceBytes = sourceRole?.maxItemBytes;
+  const maxTargetBytes = referenceRole?.maxItemBytes ?? speech?.maxReferenceBytes;
+  const minSemitoneShift = speech?.minSemitoneShift ?? -12;
+  const maxSemitoneShift = speech?.maxSemitoneShift ?? 12;
   const source = operation.sourceAudio; const range = operation.sourceRange;
   const full = range.startFrame === 0 && range.endFrame === source.frameCount;
   const semitone = operation.semitoneShift;
@@ -49,11 +54,14 @@ export async function runVoiceConvert(input: {
   // selection never becomes a durable operation.
   if (choice.kind !== 'reference-audio' || !validFrameRange(range, source.frameCount)
     || (choice.range && !validFrameRange(choice.range, reference.frameCount))) throw new Error('OVERTONE_VOICE_CONVERT_RANGE');
-  if (selection?.state !== 'ready' || !profile || source.sizeBytes > profile.maxSourceBytes
-    || source.frameCount / source.sampleRateHz > profile.maxSourceSeconds || (!full && !profile.supportsRange)
-    || (semitone !== undefined && (!profile.supportsSemitoneShift || semitone < profile.minSemitoneShift || semitone > profile.maxSemitoneShift))
-    || reference.sizeBytes > profile.maxTargetBytes || reference.frameCount / reference.sampleRateHz > profile.maxTargetSeconds
-    || (!targetFull && !profile.supportsRange)) {
+  if (selection?.state !== 'ready' || !speech || !sourceRole || !referenceRole
+    || (maxSourceBytes !== undefined && source.sizeBytes > maxSourceBytes)
+    || (speech.maxSourceDurationSeconds !== undefined && source.frameCount / source.sampleRateHz > speech.maxSourceDurationSeconds)
+    || (!full && !speech.supportsRange)
+    || (semitone !== undefined && (!speech.supportsSemitoneShift || semitone < minSemitoneShift || semitone > maxSemitoneShift))
+    || (maxTargetBytes !== undefined && reference.sizeBytes > maxTargetBytes)
+    || (speech.maxReferenceDurationSeconds !== undefined && reference.frameCount / reference.sampleRateHz > speech.maxReferenceDurationSeconds)
+    || (!targetFull && !speech.supportsRange)) {
     throw new Error('OVERTONE_VOICE_CONVERT_CONFIGURATION');
   }
   for (const audio of [source, operation.retainedAccompaniment, reference]) {

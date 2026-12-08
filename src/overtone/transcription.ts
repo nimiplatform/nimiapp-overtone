@@ -2,6 +2,7 @@ import { createNimiLocalAppRuntimeScenarioJobClient, type NimiAppRuntimeClient }
 import type { ScenarioJob } from '@nimiplatform/sdk/runtime/generated';
 import { observeRuntimeMusicTranscription, runRuntimeMusicTranscribe, type RuntimeMusicTranscribeResult } from '@nimiplatform/kit/features/generation/runtime';
 import { adoptMusicArtifacts, musicJobWorkSignal } from './runtime-workflow.js';
+import { effectiveCapabilityProfile, OVERTONE_AI_SLOTS } from './readiness.js';
 import { makeId, sameProjectAudio, type MusicTranscriptionDocument, type RecoverableMusicTranscription, type ScoreDocument } from './types.js';
 
 export type AdoptedTranscription = { readonly document: MusicTranscriptionDocument; readonly scores: ScoreDocument[] };
@@ -16,15 +17,23 @@ export async function transcribeRecording(input: {
 }): Promise<AdoptedTranscription> {
   const { client, operation } = input;
   const signal = musicJobWorkSignal(input.signal, input.cancelSignal); signal.throwIfAborted();
-  const selection = (await client.aiConfig.get()).effectiveSelections.find(item => item.capabilityContract === 'music.transcribe');
-  const resource = selection?.resource;
-  const profiles = resource?.oneofKind === 'local' ? resource.local.musicInput?.transcription : resource?.oneofKind === 'cloud' ? resource.cloud.target?.musicInput?.transcription : undefined;
+  const selection = (await client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.transcribe })).effectiveSelections.find(item => item.capabilityContract === 'music.transcribe');
+  const capabilityProfile = effectiveCapabilityProfile(selection);
+  const music = capabilityProfile?.detail?.oneofKind === 'music' ? capabilityProfile.detail.music : undefined;
+  const sourceRole = capabilityProfile?.inputRoles.find(role => role.role === 'source' && role.mediaKind === 'audio');
   const source = operation.sourceAudio; const range = operation.sourceRange;
   const full = range.startFrame === 0 && range.endFrame === source.frameCount;
-  const profile = profiles?.find(item => item.parts.includes(operation.requestedPart)
-    && operation.requestedFormats.every(format => item.formats.includes(format)) && (full || item.supportsRange));
-  if (selection?.state !== 'ready' || !profile || source.sizeBytes > profile.maxSourceBytes
-    || source.frameCount / source.sampleRateHz > profile.maxDurationSeconds) throw new Error('OVERTONE_TRANSCRIPTION_CONFIGURATION');
+  const supported = Boolean(
+    music && sourceRole
+    && music.transcriptionParts.includes(operation.requestedPart)
+    && operation.requestedFormats.every(format => music.transcriptionOutputFormats.includes(format))
+    && (full || music.supportsRange),
+  );
+  if (selection?.state !== 'ready' || !supported
+    || (sourceRole?.maxItemBytes !== undefined && source.sizeBytes > sourceRole.maxItemBytes)
+    || (music?.maxDurationSeconds !== undefined && source.frameCount / source.sampleRateHz > music.maxDurationSeconds)) {
+    throw new Error('OVERTONE_TRANSCRIPTION_CONFIGURATION');
+  }
   if (!Number.isSafeInteger(range.startFrame) || !Number.isSafeInteger(range.endFrame) || range.startFrame < 0
     || range.endFrame > source.frameCount || range.startFrame >= range.endFrame) throw new Error('OVERTONE_TRANSCRIPTION_RANGE');
   const asset = await client.storage.assets.stat(source.relativePath);
@@ -41,7 +50,12 @@ export async function transcribeRecording(input: {
   const protectedAI = { ...api, scenarioJobs: { ...api.scenarioJobs,
     submit: (spec: Parameters<typeof api.scenarioJobs.submit>[0], options?: Parameters<typeof api.scenarioJobs.submit>[1]) => api.scenarioJobs.submit(spec, { ...options, clientSubmissionId: operation.clientSubmissionId }),
   } };
-  const result = await runRuntimeMusicTranscribe({ runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(protectedAI) },
+  const result = await runRuntimeMusicTranscribe({
+    runtime: {
+      ai: createNimiLocalAppRuntimeScenarioJobClient(protectedAI, {
+        selection: { slotId: OVERTONE_AI_SLOTS.transcribe },
+      }),
+    },
     appId: 'nimi.overtone', scenarioId: 'overtone.music.transcribe', surfaceId: 'nimi.overtone.transcription',
     sourceAudio: { artifactId: prepared.artifactId, range }, requestedFormats: operation.requestedFormats, requestedParts: [operation.requestedPart],
     signal: input.cancelSignal, observationSignal: input.signal, onJobUpdate: input.onJobUpdate });

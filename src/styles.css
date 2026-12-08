@@ -1,7 +1,6 @@
 @import "@nimiplatform/kit/ui/styles.css";
 @import "@nimiplatform/kit/ui/themes/light.css";
 @import "@nimiplatform/kit/ui/themes/dark.css";
-@import "@nimiplatform/kit/ui/themes/nimi-accent.css";
 @import "tailwindcss";
 
 /* Tailwind v4 prunes utility classes it never sees in source. Kit components
@@ -15,10 +14,18 @@
 
 :root {
   color-scheme: light;
+  --nimi-shell-tone: light;
 }
 
 :root[data-nimi-scheme="dark"] {
   color-scheme: dark;
+  --nimi-shell-tone: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
@@ -52,7 +59,7 @@ body {
 .ot-session-shell { height: 100dvh; min-height: 0; display: flex; flex-direction: column; }
 .ot-session-content { flex: 1; min-height: 0; overflow: clip; }
 .ot-session-content > .app-shell { height: 100%; }
-.ot-session-disconnected { padding: 1rem; }
+.ot-session-disconnected { padding: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
 
 @media (max-width: 580px) {
   #root button { min-height: 44px; }

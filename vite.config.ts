@@ -1,6 +1,7 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite';
 
 function manualChunks(id: string) {
   const normalized = id.replaceAll('\\', '/');
@@ -49,7 +50,7 @@ function manualChunks(id: string) {
   return undefined;
 }
 
-export default defineConfig({
+export const baseViteConfig: UserConfig = {
   base: './',
   cacheDir: '.vite',
   plugins: [react(), tailwindcss()],
@@ -67,4 +68,9 @@ export default defineConfig({
       },
     },
   },
+};
+
+export default defineConfig({
+  ...baseViteConfig,
+  plugins: [nimiAppVitePlugin(), ...(baseViteConfig.plugins ?? [])],
 });

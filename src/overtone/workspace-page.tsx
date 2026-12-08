@@ -1,4 +1,3 @@
-import { NimiAccountControl } from '@nimiplatform/kit/auth/app';
 import { scrollIntoView } from './motion.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -61,7 +60,7 @@ function CreativeWorkspace() {
 }
 
 function WorkspaceInner() {
-  const { scope } = useOvertoneSession();
+  const { scope, slotVersion } = useOvertoneSession();
   const client = scope.client;
   const { t } = useTranslation();
   const state = useOvertoneState();
@@ -86,7 +85,7 @@ function WorkspaceInner() {
     if (creative.notesOpen) scrollIntoView(document.getElementById('ot-notebook'), { block: 'nearest', behavior: 'smooth' });
   }, [creative.notesOpen]);
 
-  useReadiness(client, scope.signal, setReadiness, reloadKey);
+  useReadiness(client, scope.signal, setReadiness, reloadKey + slotVersion);
 
   usePlaybackShortcuts({
     enabled: !scope.signal.aborted && projectAction === null && !!state.project,
@@ -185,7 +184,8 @@ function WorkspaceInner() {
 }
 
 function OvertoneScreen({ children, onCloseProject }: { children: ReactNode; onCloseProject?: () => void }) {
-  const { host } = useOvertoneSession();
+  const { host, shell, session } = useOvertoneSession();
+  const mobileAccount = !shell && session?.account.kind === 'app-session' ? session.account : null;
   const { t, i18n } = useTranslation();
   const { readiness } = useOvertoneState();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -204,10 +204,25 @@ function OvertoneScreen({ children, onCloseProject }: { children: ReactNode; onC
             disabled={persistence.status === 'loading' || persistence.status === 'load-failed' || persistence.maintenance.busy}
             leadingIcon={<OvertoneIcon name="plus" size={16} />} onClick={onCloseProject}>{t('Overtone.studio.newSession')}</Button> : null}
           <AIConfigPanel />
+          {host.kind !== 'mobile' || shell ? <nimi-status-pill variant="compact" align="end" /> : null}
           <Popover open={preferencesOpen} onOpenChange={setPreferencesOpen}>
             <PopoverTrigger asChild><Button className="ot-settings-button" tone="ghost" size="sm" aria-label={t('Overtone.studio.preferences')}><OvertoneIcon name="settings" size={19} /></Button></PopoverTrigger>
             <PopoverContent align="end" className="ot-preferences">
-              <section className="ot-preferences__row ot-preferences__account"><NimiAccountControl language={documentLocale} />{host.kind !== 'desktop' && <NimiText role="helper">{t('Overtone.session.signOutHint')}</NimiText>}</section>
+              {host.kind !== 'desktop' ? (
+                <section className="ot-preferences__row ot-preferences__account">
+                  {mobileAccount && session ? (
+                    <div className="overtone-row">
+                      <Button type="button" tone="secondary" size="sm" onClick={() => { setPreferencesOpen(false); session.disconnectRuntime(); }}>
+                        {t('Overtone.session.disconnect')}
+                      </Button>
+                      <Button type="button" tone="secondary" size="sm" onClick={() => { setPreferencesOpen(false); void mobileAccount.signOut(); }}>
+                        {t('Overtone.session.signOut')}
+                      </Button>
+                    </div>
+                  ) : null}
+                  <NimiText role="helper">{t('Overtone.session.signOutHint')}</NimiText>
+                </section>
+              ) : null}
               <div className="ot-preferences__row">
                 <span className="ot-preferences__label"><OvertoneIcon name="sun" size={14} />{t('Overtone.scheme.ariaLabel')}</span>
                 <SchemeToggle />
@@ -235,11 +250,16 @@ function OvertoneScreen({ children, onCloseProject }: { children: ReactNode; onC
 
 function SchemeToggle() {
   const { t } = useTranslation();
+  const { shell } = useOvertoneSession();
   const { scheme, setScheme } = useNimiTheme();
   const schemeItems = useMemo(() => ([
     { value: 'light', label: t('Overtone.scheme.light') },
     { value: 'dark', label: t('Overtone.scheme.dark') },
   ]), [t]);
+
+  useEffect(() => {
+    shell?.setAttribute('surface-tone', scheme);
+  }, [scheme, shell]);
 
   const handleSchemeChange = useCallback((value: string) => {
     const nextScheme: NimiThemeScheme = value === 'dark' ? 'dark' : 'light';

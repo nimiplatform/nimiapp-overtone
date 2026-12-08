@@ -2,7 +2,30 @@
 // App AIConfig.
 
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk';
+import type { NimiAIConfigEffectiveSelection, NimiCapabilityProfile } from '@nimiplatform/sdk/ai';
 import type { ReadinessSnapshot } from './types.js';
+
+export const OVERTONE_AI_SLOTS = {
+  text: 'text',
+  music: 'music',
+  transcribe: 'transcribe',
+  voiceConvert: 'voice-convert',
+  separate: 'separate',
+} as const;
+
+export type OvertoneAISlotId = (typeof OVERTONE_AI_SLOTS)[keyof typeof OVERTONE_AI_SLOTS];
+
+export function effectiveCapabilityProfile(
+  selection: NimiAIConfigEffectiveSelection | undefined,
+): NimiCapabilityProfile | undefined {
+  if (!selection) return undefined;
+  if (selection.capabilityProfile) return selection.capabilityProfile;
+  const resource = selection.resource;
+  if (resource?.oneofKind === 'local') return resource.local.capabilityProfile;
+  if (resource?.oneofKind === 'cloud') return resource.cloud.target.capabilityProfile;
+  if (resource?.oneofKind === 'external') return resource.external.target.capabilityProfile;
+  return undefined;
+}
 
 export async function probeReadiness(client: NimiAppRuntimeClient, signal: AbortSignal): Promise<ReadinessSnapshot> {
   const base: ReadinessSnapshot = {
@@ -13,21 +36,22 @@ export async function probeReadiness(client: NimiAppRuntimeClient, signal: Abort
 
   try {
     signal.throwIfAborted();
-    const config = await client.aiConfig.get();
+    const [textConfig, musicConfig, transcribeConfig, voiceConvertConfig, separateConfig] = await Promise.all([
+      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.text }),
+      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.music }),
+      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.transcribe }),
+      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.voiceConvert }),
+      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.separate }),
+    ]);
     signal.throwIfAborted();
-    const text = config.effectiveSelections.find(item => item.capabilityContract === 'text.generate');
-    const music = config.effectiveSelections.find(item => item.capabilityContract === 'music.generate');
-    const transcription = config.effectiveSelections.find(item => item.capabilityContract === 'music.transcribe');
-    const voiceConvert = config.effectiveSelections.find(item => item.capabilityContract === 'audio.voice.convert');
-    const separation = config.effectiveSelections.find(item => item.capabilityContract === 'audio.separate');
-    const transcriptionResource = transcription?.resource;
-    const musicTranscriptionInput = transcriptionResource?.oneofKind === 'local' ? transcriptionResource.local.musicInput?.transcription
-      : transcriptionResource?.oneofKind === 'cloud' ? transcriptionResource.cloud.target?.musicInput?.transcription : undefined;
-    const voiceConvertResource = voiceConvert?.resource;
-    const voiceConvertInput = voiceConvertResource?.oneofKind === 'local' ? voiceConvertResource.local.musicInput?.voiceConvert
-      : voiceConvertResource?.oneofKind === 'cloud' ? voiceConvertResource.cloud.target?.musicInput?.voiceConvert : undefined;
-    const resource = music?.resource;
-    const musicInput = resource?.oneofKind === 'local' ? resource.local.musicInput : resource?.oneofKind === 'cloud' ? resource.cloud.target?.musicInput : undefined;
+    const text = textConfig.effectiveSelections.find(item => item.capabilityContract === 'text.generate');
+    const music = musicConfig.effectiveSelections.find(item => item.capabilityContract === 'music.generate');
+    const transcription = transcribeConfig.effectiveSelections.find(item => item.capabilityContract === 'music.transcribe');
+    const voiceConvert = voiceConvertConfig.effectiveSelections.find(item => item.capabilityContract === 'audio.voice.convert');
+    const separation = separateConfig.effectiveSelections.find(item => item.capabilityContract === 'audio.separate');
+    const musicCapabilityProfile = effectiveCapabilityProfile(music);
+    const musicTranscriptionCapabilityProfile = effectiveCapabilityProfile(transcription);
+    const voiceConvertCapabilityProfile = effectiveCapabilityProfile(voiceConvert);
     return {
       ...base,
       runtimeStatus: 'ready',
@@ -36,9 +60,9 @@ export async function probeReadiness(client: NimiAppRuntimeClient, signal: Abort
       musicTranscriptionAvailable: transcription?.state === 'ready',
       voiceConvertAvailable: voiceConvert?.state === 'ready',
       audioSeparateAvailable: separation?.state === 'ready',
-      ...(musicTranscriptionInput ? { musicTranscriptionInput } : {}),
-      ...(voiceConvertInput ? { voiceConvertInput } : {}),
-      ...(musicInput ? { musicInput } : {}),
+      ...(musicCapabilityProfile ? { musicCapabilityProfile } : {}),
+      ...(musicTranscriptionCapabilityProfile ? { musicTranscriptionCapabilityProfile } : {}),
+      ...(voiceConvertCapabilityProfile ? { voiceConvertCapabilityProfile } : {}),
     };
   } catch (error) {
     return {

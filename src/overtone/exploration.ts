@@ -1,4 +1,4 @@
-import type { NimiMusicGenerationInputProfile } from '@nimiplatform/sdk/app';
+import type { NimiMusicCapabilityProfile } from '@nimiplatform/sdk/ai';
 import { normalizeGeneratedLyrics } from './lyrics.js';
 import type { SongBrief } from './types.js';
 
@@ -63,14 +63,18 @@ export function buildMusicPrompt(brief: SongBrief, styleTags: string, energy: nu
   ].filter(Boolean).join('\n').trim();
 }
 
+export const MAX_MUSIC_TEXT_BYTES = 32_768;
+export const MAX_MUSIC_DURATION_SECONDS = 600;
+
 // @nimi-authority: rule.overtone.runtime.r003
-export function musicInputValid(prompt: string, lyrics: string, profile: NimiMusicGenerationInputProfile): boolean {
+export function musicInputValid(prompt: string, lyrics: string, profile: NimiMusicCapabilityProfile): boolean {
   const bytes = new TextEncoder();
   return !!prompt.trim() && !prompt.includes('\0') && !lyrics.includes('\0')
+    && profile.lyricsMode !== ''
     && (profile.lyricsMode !== 'required' || !!lyrics.trim())
     && (profile.lyricsMode !== 'unsupported' || !lyrics.trim())
-    && bytes.encode(prompt).byteLength <= profile.maxPromptBytes
-    && bytes.encode(lyrics).byteLength <= profile.maxLyricsBytes;
+    && bytes.encode(prompt).byteLength <= MAX_MUSIC_TEXT_BYTES
+    && bytes.encode(lyrics).byteLength <= (profile.lyricsMode === 'unsupported' ? 0 : MAX_MUSIC_TEXT_BYTES);
 }
 
 export function formatAudioTime(seconds: number): string {

@@ -33,10 +33,12 @@ export function TranscriptionPanel() {
   useEffect(() => () => request.current?.stopObserving(), [project?.projectId]);
   const source = project?.takes.find(take => take.takeId === project.selectedTakeId && !take.discarded);
   useEffect(() => { setStart(''); setEnd(''); setRangeMode('full'); }, [source?.takeId]);
-  const profiles = readiness.musicTranscriptionInput?.filter(profile => profile.formats.includes('abc')) ?? [];
-  const profile = profiles.find(item => item.parts.includes(part as RecoverableMusicTranscription['requestedPart'])) ?? profiles[0];
-  const selectedPart = profile?.parts.includes(part as RecoverableMusicTranscription['requestedPart']) ? part as RecoverableMusicTranscription['requestedPart']
-    : profile?.parts.includes('lead-sheet') ? 'lead-sheet' : profile?.parts[0];
+  const transcriptionCapability = readiness.musicTranscriptionCapabilityProfile;
+  const musicProfile = transcriptionCapability?.detail?.oneofKind === 'music' ? transcriptionCapability.detail.music : undefined;
+  const hasSourceAudio = Boolean(transcriptionCapability?.inputRoles.some(role => role.role === 'source' && role.mediaKind === 'audio'));
+  const profile = musicProfile && hasSourceAudio && musicProfile.transcriptionOutputFormats.includes('abc') && musicProfile.transcriptionParts.length > 0 ? musicProfile : undefined;
+  const selectedPart = profile?.transcriptionParts.includes(part as RecoverableMusicTranscription['requestedPart']) ? part as RecoverableMusicTranscription['requestedPart']
+    : profile?.transcriptionParts.includes('lead-sheet') ? 'lead-sheet' : profile?.transcriptionParts[0];
   const available = readiness.musicTranscriptionAvailable && Boolean(profile);
   const busy = Boolean(stage); const otherBusy = Object.keys(activeJobs).length > 0 || (!stage && persistence.operationCount > 0) || persistence.maintenance.busy;
   const estimates = project?.transcriptions?.filter(item => item.sourceTakeId === source?.takeId) ?? [];
@@ -58,7 +60,7 @@ export function TranscriptionPanel() {
         startFrame: rangeMode === 'range' && start.trim() ? Math.round(Number(start) * source!.audio.sampleRateHz) : 0,
         endFrame: rangeMode === 'range' && end.trim() ? Math.round(Number(end) * source!.audio.sampleRateHz) : source!.audio.frameCount,
       },
-      requestedFormats: ['abc', ...(profile!.formats.includes('timeline') ? ['timeline'] as const : [])] as const,
+      requestedFormats: ['abc', ...(profile!.transcriptionOutputFormats.includes('timeline') ? ['timeline'] as const : [])] as const,
       requestedPart: selectedPart!, title: source!.title, createdAt: Date.now(),
     };
     const onJobUpdate = (job: ScenarioJob) => {
@@ -108,7 +110,7 @@ export function TranscriptionPanel() {
       </InlineAlert> : null}
       {available && profile ? <>
         <FieldShell label={t('Overtone.transcription.part')}>
-          <SelectField value={selectedPart} disabled={busy || otherBusy} options={[...new Set(profiles.flatMap(item => item.parts))].map(value => ({ value, label: t(`Overtone.transcription.parts.${value}`) }))}
+          <SelectField value={selectedPart} disabled={busy || otherBusy} options={profile.transcriptionParts.map(value => ({ value, label: t(`Overtone.transcription.parts.${value}`) }))}
             onChange={event => setPart(event.currentTarget.value)} />
         </FieldShell>
         {profile.supportsRange ? <FieldShell label={t('Overtone.transcription.range')}>

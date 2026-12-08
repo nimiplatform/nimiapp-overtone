@@ -1,7 +1,8 @@
-import { createNimiLocalAppRuntimeScenarioJobClient, type NimiAppRuntimeClient, type NimiLocalAppAudioSeparation } from '@nimiplatform/sdk/app';
+import { createNimiLocalAppRuntimeScenarioJobClient, type NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import type { ScenarioJob } from '@nimiplatform/sdk/runtime/generated';
 import { observeRuntimeAudioSeparation, runRuntimeAudioSeparation, type RuntimeAudioSeparationResult } from '@nimiplatform/kit/features/generation/runtime';
 import { adoptMusicArtifacts, loadProjectAudio, musicJobWorkSignal } from './runtime-workflow.js';
+import { OVERTONE_AI_SLOTS } from './readiness.js';
 import type { MusicAudioCache } from './media-cache.js';
 import { sameProjectAudio, makeId, type AudioInfoFacts, type OwnedAsset, type ProjectAudio, type RecoverableSeparation, type SeparationSongTake, type SeparationStem, type SongTake } from './types.js';
 
@@ -60,9 +61,20 @@ export async function runSeparation(input: {
   const submittedRange = inputPreparation ? separationSubmitRange(range, source, preparedSource.audioInfo!.frameCount) : range;
   // The protected audio.separate submission admits no clientSubmissionId; the
   // captured jobId is the only recovery identity.
-  const result = await runRuntimeAudioSeparation({ runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(client.ai) },
+  const result = await runRuntimeAudioSeparation({
+    runtime: {
+      ai: createNimiLocalAppRuntimeScenarioJobClient(client.ai, {
+        selection: { slotId: OVERTONE_AI_SLOTS.separate },
+      }),
+    },
     appId: 'nimi.overtone', scenarioId: 'overtone.audio.separate', surfaceId: 'nimi.overtone.separation',
-    mimeType: 'audio/wav', sourceAudio: { artifactId: preparedSource.artifactId, ...(full ? {} : { range: submittedRange }) },
+    mimeType: 'audio/wav',
+    inputs: [{
+      role: 'source',
+      mediaKind: 'audio',
+      ref: { artifactId: preparedSource.artifactId },
+      ...(full ? {} : { attributes: { audioRange: { startFrame: String(submittedRange.startFrame), endFrame: String(submittedRange.endFrame) } } }),
+    }],
     ...(operation.requestedInstrumentParts ? { includeInstrumentParts: true } : {}),
     signal: input.cancelSignal, observationSignal: input.signal, onJobUpdate: input.onJobUpdate });
   if (!result.ok) throw result.error;

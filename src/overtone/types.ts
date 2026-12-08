@@ -1,6 +1,6 @@
 import { createNimiClientId } from '@nimiplatform/sdk/types';
-import type { NimiMusicInputCapabilities } from '@nimiplatform/sdk/ai';
-import type { NimiLocalAppVoiceConvertTargetVoice, NimiMusicTranscriptionFormat, NimiMusicTranscriptionPart, NimiVoiceConvertInputProfile, NimiVoiceConversionLengthRelation } from '@nimiplatform/sdk/app';
+import type { NimiCapabilityProfile } from '@nimiplatform/sdk/ai';
+import type { NimiLocalAppVoiceConvertTargetVoice, NimiMusicTranscriptionFormat, NimiMusicTranscriptionPart, NimiVoiceConversionLengthRelation } from '@nimiplatform/sdk/app';
 
 // Renderer-side typed entities for Overtone. Authority:
 // .nimi/spec/overtone/canonical/data-model.authority.yaml
@@ -271,11 +271,11 @@ export interface ReadinessSnapshot {
   runtimeErrorMessage?: string;
   textCapabilityAvailable: boolean;
   musicCapabilityAvailable: boolean;
-  musicInput?: NimiMusicInputCapabilities;
+  musicCapabilityProfile?: NimiCapabilityProfile;
   musicTranscriptionAvailable?: boolean;
-  musicTranscriptionInput?: NimiMusicInputCapabilities['transcription'];
+  musicTranscriptionCapabilityProfile?: NimiCapabilityProfile;
   voiceConvertAvailable?: boolean;
-  voiceConvertInput?: readonly NimiVoiceConvertInputProfile[];
+  voiceConvertCapabilityProfile?: NimiCapabilityProfile;
   audioSeparateAvailable?: boolean;
 }
 
