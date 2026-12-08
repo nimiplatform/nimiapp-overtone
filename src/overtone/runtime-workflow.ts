@@ -55,7 +55,6 @@ export function textFailureMessage(cause: unknown, t: (key: string) => string): 
   const error = cause as { reasonCode?: string; actionHint?: string; message?: string };
   return [error.reasonCode, error.message !== error.reasonCode ? error.message : '', error.actionHint].filter(Boolean).join(' · ') || String(cause);
 }
-export const SKETCH_DURATION_SECONDS = 20;
 type MusicClient = Pick<NimiAppRuntimeClient, 'ai' | 'storage'>;
 
 export function createMusicJobSignals(scopeSignal: AbortSignal) {

@@ -256,7 +256,7 @@ export interface RecoverableMusicResult {
   promptSnapshot: string;
   lyricsSnapshot: string;
   styleSnapshot?: string;
-  targetDurationSeconds: number;
+  targetDurationSeconds?: number;
   creationMode: 'sketch' | 'song';
   createdAt: number;
   inputScoreId?: string;

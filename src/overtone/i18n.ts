@@ -545,6 +545,8 @@ export const overtoneI18nResources = {
         },
         "generate": {
           "budgetHint": "This model recommends a {{seconds}} second limit. Actual audio length is measured after generation.",
+          "modelChoosesDuration": "Leave this empty to let the model choose the duration.",
+          "modelLengthPreview": "Generate preview",
           "lyricsUnsupported": "This model only accepts a description. Clear the separate lyrics before submitting, or switch to a model that supports lyrics.",
           "styleTags": "Style tags",
           "stylePlaceholder": "indie, dreamy, acoustic",
@@ -1185,6 +1187,8 @@ export const overtoneI18nResources = {
         },
         "generate": {
           "budgetHint": "模型建议将时长预算上限设为 {{seconds}} 秒；生成后将显示实际音频时长。",
+          "modelChoosesDuration": "留空时，由模型决定音频时长。",
+          "modelLengthPreview": "生成试听",
           "lyricsUnsupported": "当前模型仅接受描述。请清空这次提交的独立歌词，或选择支持歌词的模型。",
           "styleTags": "风格标签",
           "stylePlaceholder": "indie, dreamy, acoustic",

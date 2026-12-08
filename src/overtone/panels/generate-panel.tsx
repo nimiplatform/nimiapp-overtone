@@ -4,7 +4,7 @@ import { ScenarioJobStatus, ScenarioType, type ScenarioJob } from '@nimiplatform
 import { Button, FieldShell, InlineAlert, NimiText, TextField } from '@nimiplatform/kit/ui';
 import { useTranslation } from 'react-i18next';
 import { useOvertoneSession } from '../../shell/auth/app-session.js';
-import { createMusicJobSignals, createMusicVersion, generateRuntimeMusic, SKETCH_DURATION_SECONDS } from '../runtime-workflow.js';
+import { createMusicJobSignals, createMusicVersion, generateRuntimeMusic } from '../runtime-workflow.js';
 import { useOvertonePersistence, useOvertoneActions, useOvertoneState, useAudioCache } from '../store.js';
 import { makeId, scoreSourceTakeId, type GenerationJob, type RecoverableMusicResult } from '../types.js';
 import { buildMusicPrompt, MAX_MUSIC_DURATION_SECONDS, musicInputValid } from '../exploration.js';
@@ -52,11 +52,12 @@ export function GeneratePanel() {
   const scoreSupported = Boolean(musicProfile && (musicProfile.scoreMode === 'optional' || musicProfile.scoreMode === 'required'));
   const profile = inputScore ? (scoreSupported ? musicProfile : undefined) : (musicProfile && musicProfile.scoreMode !== 'required' ? musicProfile : undefined);
   const maxDurationSeconds = profile?.maxDurationSeconds ?? MAX_MUSIC_DURATION_SECONDS;
-  const defaultDurationSeconds = profile?.defaultDurationSeconds ?? SKETCH_DURATION_SECONDS;
+  const defaultDurationSeconds = profile?.defaultDurationSeconds;
   const scoreRole = readiness.musicCapabilityProfile?.inputRoles.find(role => role.role === 'score' && role.mediaKind === 'score');
   const maxScoreBytes = profile?.maxScoreBytes ?? scoreRole?.maxItemBytes ?? 1024 * 1024;
   const durationSeconds = inputScore ? project?.scoreBudgetSeconds ?? 20 : song?.durationSeconds ?? sketchBudget ?? defaultDurationSeconds;
-  const budgetValid = !!profile && Number.isInteger(durationSeconds) && durationSeconds > 0 && durationSeconds <= maxDurationSeconds;
+  const budgetValid = !!profile && (durationSeconds === undefined
+    || (Number.isInteger(durationSeconds) && durationSeconds > 0 && durationSeconds <= maxDurationSeconds));
   const seed = seedInput.trim() ? Number(seedInput) : undefined;
   const seedValid = seed === undefined || (profile?.supportsSeed && Number.isSafeInteger(seed) && seed >= 0 && seed <= 4294967295);
   const hasRecoverable = project?.recoverableResults?.some(result => result.promptSnapshot === prompt && result.lyricsSnapshot === lyrics) ?? false;
@@ -100,7 +101,8 @@ export function GeneratePanel() {
       clientSubmissionId: makeId('music'), projectId: project.projectId,
       title: t(song ? 'Overtone.song.takeTitle' : 'Overtone.generate.takeTitle', { title, number: project.takes.length + (project.recoverableResults?.length ?? 0) + 1 }).slice(0,80),
       parentTakeId: inputScore ? scoreSourceTakeId(project, inputScore.scoreId) : song?.sourceTakeId ?? creative.parentTakeId, promptSnapshot: prompt, lyricsSnapshot: lyrics, styleSnapshot: song ? undefined : styleTags,
-      targetDurationSeconds: durationSeconds, creationMode: song || (inputScore && durationSeconds > 20) ? 'song' : 'sketch', createdAt: Date.now(),
+      ...(durationSeconds !== undefined ? { targetDurationSeconds: durationSeconds } : {}),
+      creationMode: song || (inputScore && (durationSeconds ?? 0) > 20) ? 'song' : 'sketch', createdAt: Date.now(),
       ...(inputScore ? { inputScoreId: inputScore.scoreId, scoreConditioning: 'melody-and-harmony' as const } : {}),
       returnGeneratedScore: profile?.supportsGeneratedScore === true,
       ...(seed !== undefined ? { seed } : {}),
@@ -129,8 +131,8 @@ export function GeneratePanel() {
       cancelSignal.throwIfAborted();
       const version = createMusicVersion(submission, result);
       await addTake(project.projectId, version.take, version.score);
-      if (song) setNotice(t(songFallsShort(result.durationSeconds, durationSeconds) ? 'Overtone.song.shortResultNotice' : 'Overtone.song.readyNotice', {
-        actual: Math.round(result.durationSeconds), target: durationSeconds,
+      if (song) setNotice(t(songFallsShort(result.durationSeconds, song.durationSeconds) ? 'Overtone.song.shortResultNotice' : 'Overtone.song.readyNotice', {
+        actual: Math.round(result.durationSeconds), target: song.durationSeconds,
       }));
       requestAnimationFrame(() => scrollIntoView(document.querySelector('.overtone-takes-stack'), { behavior: 'smooth', block: 'start' }));
     } catch (cause) {
@@ -187,8 +189,9 @@ export function GeneratePanel() {
         <Button tone="ghost" size="sm" onClick={creative.restoreAppliedIdea}>{t('Overtone.playground.keepDirection')}</Button></div>
         : !nextApply && !canGenerate && !generating && (!brief?.description.trim() || !lyrics || readiness.musicCapabilityAvailable)
           ? <NimiText role="helper">{t(!brief?.description.trim() ? 'Overtone.playground.needDirection' : !lyrics ? 'Overtone.playground.needLyrics' : 'Overtone.playground.invalidInput')}</NimiText> : null}
-      {!inputScore && !song && profile ? <FieldShell label={t('Overtone.score.budget')} message={t('Overtone.generate.budgetHint', { seconds: defaultDurationSeconds })}>
-        <TextField type="number" min={1} max={maxDurationSeconds} step={1} value={durationSeconds} disabled={generating} onChange={event => setSketchBudget(Number(event.target.value))} />
+      {!inputScore && !song && profile ? <FieldShell label={t('Overtone.score.budget')} message={defaultDurationSeconds === undefined
+        ? t('Overtone.generate.modelChoosesDuration') : t('Overtone.generate.budgetHint', { seconds: defaultDurationSeconds })}>
+        <TextField type="number" min={1} max={maxDurationSeconds} step={1} value={durationSeconds ?? ''} disabled={generating} onChange={event => setSketchBudget(event.target.value === '' ? null : Number(event.target.value))} />
       </FieldShell> : null}
       {profile?.lyricsMode === 'unsupported' && lyrics.trim() ? <InlineAlert tone="warning">{t('Overtone.generate.lyricsUnsupported')}</InlineAlert> : null}
       {notice ? <p className="ot-song-result-notice" role="status">{notice}</p> : null}
@@ -213,7 +216,8 @@ export function GeneratePanel() {
           }}
           disabled={generating || (nextApply ? creative.exploring : !canGenerate && readiness.musicCapabilityAvailable)}>
           <OvertoneIcon name={nextApply ? 'arrow' : 'music'} />
-          {t(generating ? 'Overtone.generate.submitting' : nextApply ? 'Overtone.studio.applyNext' : inputScore ? 'Overtone.score.generate' : 'Overtone.generate.submit')}
+          {t(generating ? 'Overtone.generate.submitting' : nextApply ? 'Overtone.studio.applyNext' : inputScore ? 'Overtone.score.generate'
+            : durationSeconds === undefined ? 'Overtone.generate.modelLengthPreview' : 'Overtone.generate.submit')}
         </Button>
         {generating ? <Button type="button" tone="secondary" disabled={stopping} onClick={cancelGeneration}>
           {t('Overtone.generate.cancel')}

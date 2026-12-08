@@ -9,6 +9,17 @@ const operation = () => ({ projectId: 'project-one', clientSubmissionId: 'author
   lyricsSnapshot: 'A line', targetDurationSeconds: 20, creationMode: 'sketch', createdAt: 1 });
 const memoryStorage = createProjectStorage;
 
+test('a model-timed preview reopens without inventing a duration budget', async () => {
+  const storage = memoryStorage();
+  const { targetDurationSeconds, ...preview } = operation();
+  const draft = { ...project(), recoverableResults: [preview] };
+  await writeProject(storage, draft);
+  await selectCurrentProject(storage, draft.projectId);
+  assert.deepEqual((await readCurrentProject(storage)).recoverableResults, [preview]);
+  assert.throws(() => parseSongProject({ ...draft, recoverableResults: [{ ...preview, creationMode: 'song' }] }), /OPERATION_INVALID/);
+  assert.throws(() => parseSongProject({ ...draft, recoverableResults: [{ ...preview, targetDurationSeconds: -1 }] }), /OPERATION_INVALID/);
+});
+
 test('project storage reopens durable author intent without persisting active Runtime status', async () => {
   const storage = memoryStorage();
   assert.equal(await readCurrentProject(storage), null);

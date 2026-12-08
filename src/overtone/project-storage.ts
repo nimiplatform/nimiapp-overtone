@@ -120,7 +120,9 @@ export function parseSongProject(value: unknown): SongProject {
       || Object.keys(op).some(k => !['clientSubmissionId', 'projectId', 'jobId', 'title', 'parentTakeId', 'promptSnapshot', 'lyricsSnapshot', 'styleSnapshot', 'targetDurationSeconds', 'creationMode', 'createdAt', 'inputScoreId', 'scoreConditioning', 'seed', 'instrumental', 'returnGeneratedScore'].includes(k))
       || (op.jobId !== undefined && (typeof op.jobId !== 'string' || !op.jobId)) || typeof op.title !== 'string'
       || typeof op.promptSnapshot !== 'string' || typeof op.lyricsSnapshot !== 'string' || !Number.isFinite(op.createdAt)
-      || !Number.isInteger(op.targetDurationSeconds) || Number(op.targetDurationSeconds) < 1 || Number(op.targetDurationSeconds) > 600
+      || (op.targetDurationSeconds === undefined
+        ? op.creationMode === 'song' || op.inputScoreId !== undefined
+        : !Number.isInteger(op.targetDurationSeconds) || Number(op.targetDurationSeconds) < 1 || Number(op.targetDurationSeconds) > 600)
       || !['sketch', 'song'].includes(String(op.creationMode))
       || (op.inputScoreId !== undefined && !scores.has(String(op.inputScoreId)))) throw new Error('OVERTONE_PROJECT_OPERATION_INVALID');
     submissions.add(op.clientSubmissionId);
