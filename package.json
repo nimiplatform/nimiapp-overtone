@@ -3,9 +3,11 @@
   "version": "0.1.10",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=24.24.0 <25.0.0"
+  },
+  "packageManager": "pnpm@10.34.9",
   "scripts": {
-    "setup:packages": "node scripts/setup-local-packages.mjs",
     "dev": "nimi-app dev --shell electron",
     "dev:renderer": "vite --host 127.0.0.1 --port 1507 --strictPort",
     "dev:shell": "nimi-app dev",
@@ -34,9 +36,9 @@
     "@capacitor/core": "8.6.0",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/share": "8.0.3",
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/kit": "^0.24.0-rc.32",
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2",
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
     "@tonejs/midi": "2.0.28",
     "abcjs": "6.7.0",
     "i18next": "^26.4.2",
@@ -46,7 +48,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@tailwindcss/vite": "^4.3.0",
     "@types/node": "^24.19.2",

@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { build } from 'vite';
-import { hostedWebViteConfig } from '@nimiplatform/app-tools/web/release';
+import { parse } from 'yaml';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const workspaceYamlPath = path.join(root, 'pnpm-workspace.yaml');
-const hasLocalNimiOverrides = existsSync(workspaceYamlPath)
-  && /@nimiplatform\/[^\n]*file:/u.test(readFileSync(workspaceYamlPath, 'utf8'));
+const manifestSource = parse(readFileSync(path.join(root, 'nimi.app.yaml'), 'utf8'));
 
 const EXPECTED_WEB_BUNDLE_MANIFEST = {
   format: 'nimi.web-bundle/v1',
@@ -63,6 +61,7 @@ const EXPECTED_WEB_BUNDLE_MANIFEST = {
       required: false,
     },
   ],
+  safety_profile: manifestSource.safety_profile,
   capability_contract_refs: [
     'text.generate',
     'music.generate',
@@ -73,6 +72,9 @@ const EXPECTED_WEB_BUNDLE_MANIFEST = {
   shell_bootstrap: {
     appId: 'nimi.overtone',
     slug: 'overtone',
+    description: manifestSource.locales.en.summary,
+    iconUrl: '/_releases/0.1.9/app-icon.png',
+    introductionUrl: `https://nimi.ai/apps/${manifestSource.public_slug}`,
     displayName: 'Nimi Overtone',
     clientId: 'nimi.overtone.web',
     officialWebBaseUrl: 'https://nimi.ai',
@@ -162,32 +164,7 @@ test('web local-dev build starts from its remote session entry without leaking s
 });
 
 test('web hosted release build enforces published dependencies and projects overtone bundle identity', async () => {
-  if (hasLocalNimiOverrides) {
-    await assert.rejects(
-      withEnv(
-        { NIMI_DEV_REALM: undefined, NIMI_WEB_VERSION: '0.1.9', NIMI_WEB_ARCHIVE: undefined },
-        () =>
-          build({
-            root,
-            configFile: path.join(root, 'vite.web.config.ts'),
-            mode: 'web-release',
-            logLevel: 'silent',
-            build: { write: false, minify: false },
-          }),
-      ),
-      /Production release preflight requires published Nimi dependencies/,
-    );
-    const manifestYaml = readFileSync(path.join(root, 'nimi.app.yaml'), 'utf8');
-    const releaseConfig = hostedWebViteConfig(manifestYaml, { NIMI_WEB_VERSION: '0.1.9' }, 'same-origin-cookie', { production: false });
-    assert.equal(releaseConfig.build.assetsDir, '_releases/0.1.9/assets');
-    let emitted = null;
-    releaseConfig.plugins[0].generateBundle.call({
-      emitFile(file) { emitted = file; },
-    });
-    assert.equal(emitted?.fileName, 'nimi-web-bundle.json');
-    assert.deepEqual(JSON.parse(emitted.source), EXPECTED_WEB_BUNDLE_MANIFEST);
-    return;
-  }
+
 
   const result = await withEnv(
     { NIMI_DEV_REALM: undefined, NIMI_WEB_VERSION: '0.1.9', NIMI_WEB_ARCHIVE: undefined },

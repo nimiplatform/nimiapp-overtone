@@ -38,7 +38,7 @@ Actual Vite module-graph tests now ensure both Web and Android bundles use their
 
 # Previous Web coordination acceptance — 2026-11-12
 
-The current development combination is SDK 0.23.0, Kit/native 0.23.0, App Tools 0.15.0 and Nimi Coding 0.7.0, selected through the complete local archives in `pnpm-workspace.yaml` and pinned by `pnpm-lock.yaml`. SDK and Kit were rebuilt from the current Nimi presence-coordination implementation. The supplied App Tools/native archives are existing local candidates. Obtain the exact locked archives with the existing `setup:packages` workflow; this is local development consumption, not publication or public-registry release verification.
+Install the public Nimi platform packages with pnpm install --frozen-lockfile using the package manager declared in package.json.
 
 The approved Web source `https://127.0.0.1:4474` now connects through the new Redis-presence protocol. The old SDK rejected the removed `primary.leaseExpiresAt` field; upgrading the complete dependency combination resolves that contract mismatch without changing App authorization or adding a compatibility path. Existing account and Home source approval were reused.
 

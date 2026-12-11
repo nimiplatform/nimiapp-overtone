@@ -11,7 +11,7 @@ locales:
   en:
     display_name: Nimi Overtone
     summary: AI music studio powered by your personal Runtime—explore musical directions on a 2D sound coordinate pad, arrange full songs and lyrics, A/B audition takes, edit ABC/MIDI scores, and run stem separation, transcription, and voice conversion.
-  zh:
+  zh-CN:
     display_name: Nimi Overtone
     summary: 以个人 Runtime 为核心的 AI 音乐创作工坊：通过声音坐标探索多方向灵感、编排完整曲目与歌词、A/B 对比试听、编辑 ABC/MIDI 乐谱，并支持分轨、转谱与参考录音换声。
 surface_tone: auto
