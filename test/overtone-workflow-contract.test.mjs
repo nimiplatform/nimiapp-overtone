@@ -84,16 +84,7 @@ test('workspace has no app-owned token, caller, connector, or model custody', ()
   assert.doesNotMatch(allSource, /from ['"]runtime\/internal|from ['"]@renderer\/|from ['"]@runtime\//);
 });
 
-test('readiness is derived from protected session posture and App AIConfig', () => {
-  assert.match(readinessSource, /signal\.throwIfAborted\(\)/);
-  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.text\s*\}\)/);
-  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.music\s*\}\)/);
-  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.transcribe\s*\}\)/);
-  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.voiceConvert\s*\}\)/);
-  assert.match(readinessSource, /client\.aiConfig\.get\(\{\s*slotId:\s*OVERTONE_AI_SLOTS\.separate\s*\}\)/);
-  assert.doesNotMatch(readinessSource, /client\.aiConfig\.get\(\s*\)/);
-  assert.match(readinessSource, /capabilityContract === 'text\.generate'/);
-  assert.match(readinessSource, /musicCapabilityAvailable:\s*false/);
+test('model selection never reads private runtime inventories', () => {
   assert.doesNotMatch(readinessSource, /listScenarioProfiles|listNimiRuntimeRouteOptions|inventory\.targets/);
 });
 

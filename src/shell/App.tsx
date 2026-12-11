@@ -4,13 +4,10 @@ import {
   getNimiShell,
   waitForNimiShell,
   type NimiAppScope,
-  type NimiAppSession,
   type NimiAppSessionSnapshot,
   type NimiShellElement,
 } from '@nimiplatform/app-shell';
-import { Button, InlineAlert, NimiText } from '@nimiplatform/kit/ui';
 import { OvertoneSessionProvider, type OvertoneHost } from './auth/app-session.js';
-import type { OvertoneSessionSource } from './mount-overtone.js';
 import { OvertoneProvider } from '../overtone/store.js';
 import { bindProjectStorage } from '../overtone/session-storage.js';
 import { AuthenticatedShell } from './authenticated-shell.js';
@@ -38,29 +35,22 @@ function isRevocationSnapshot(snapshot: NimiAppSessionSnapshot): boolean {
     || REVOCATION_REASON_CODES.has(snapshot.issue?.reasonCode ?? '');
 }
 
-function useShellConnection(source: OvertoneSessionSource): {
+function useShellConnection(): {
   readonly shell: NimiShellElement | null;
-  readonly session: NimiAppSession | null;
   readonly snapshot: NimiAppSessionSnapshot;
   readonly scopeFromShell: NimiAppScope | null;
   readonly revoked: boolean;
   readonly slotVersion: number;
 } {
   const [shell, setShell] = useState<NimiShellElement | null>(() => {
-    if (source.kind !== 'shell') return null;
     const existing = getNimiShell();
     return existing?.ready ? existing : null;
   });
   const [snapshot, setSnapshot] = useState<NimiAppSessionSnapshot>(() => {
-    if (source.kind === 'session') return source.session.getSnapshot();
     const existing = getNimiShell();
     return existing?.ready ? existing.snapshot : EMPTY_SNAPSHOT;
   });
   const [scopeFromShell, setScopeFromShell] = useState<NimiAppScope | null>(() => {
-    if (source.kind === 'session') {
-      const current = source.session.getSnapshot();
-      return current.runtime.status === 'connected' ? current.runtime.scope : current.webView?.scope ?? null;
-    }
     const existing = getNimiShell();
     return existing?.ready ? existing.scope : null;
   });
@@ -68,17 +58,6 @@ function useShellConnection(source: OvertoneSessionSource): {
   const [slotVersion, setSlotVersion] = useState(0);
 
   useEffect(() => {
-    if (source.kind === 'session') {
-      const update = () => {
-        const next = source.session.getSnapshot();
-        setSnapshot(next);
-        setScopeFromShell(next.runtime.status === 'connected' ? next.runtime.scope : next.webView?.scope ?? null);
-        setRevoked(isRevocationSnapshot(next));
-      };
-      update();
-      return source.session.subscribe(update);
-    }
-
     let disposed = false;
     let activeShell: NimiShellElement | null = null;
     const controller = new AbortController();
@@ -155,11 +134,10 @@ function useShellConnection(source: OvertoneSessionSource): {
         activeShell.removeEventListener('nimi:slot-change', onSlotChange);
       }
     };
-  }, [source]);
+  }, []);
 
   return {
     shell,
-    session: source.kind === 'session' ? source.session : shell?.session ?? null,
     snapshot,
     scopeFromShell,
     revoked,
@@ -168,9 +146,9 @@ function useShellConnection(source: OvertoneSessionSource): {
 }
 
 // @nimi-authority: rule.overtone.auth.r001
-export function App({ source, host }: { source: OvertoneSessionSource; host: OvertoneHost }) {
+export function App({ host }: { host: OvertoneHost }) {
   const { t } = useTranslation();
-  const { shell, session, snapshot, scopeFromShell, revoked, slotVersion } = useShellConnection(source);
+  const { shell, snapshot, scopeFromShell, revoked, slotVersion } = useShellConnection();
   const signedIn = snapshot.identity.status === 'signed-in';
   const connected = snapshot.runtime.status === 'connected';
   const revokedOrPaused = revoked || isRevocationSnapshot(snapshot);
@@ -221,96 +199,20 @@ export function App({ source, host }: { source: OvertoneSessionSource; host: Ove
 
   return (
     <div className="ot-session-shell">
-      {!connected && source.kind === 'shell' && scope ? (
+      {!connected && scope ? (
         <section className="ot-session-disconnected">
           <p>{t('Overtone.session.offlineDraft')}</p>
-          <nimi-status-pill variant="compact" align="end" />
-        </section>
-      ) : null}
-      {!connected && source.kind === 'session' ? (
-        <section className="ot-session-disconnected">
-          <MobileSessionControls session={source.session} snapshot={snapshot} hasRetainedScope={Boolean(scope)} />
         </section>
       ) : null}
       {scope && storage && viewKey ? (
         <OvertoneProvider key={viewKey} storage={storage}>
-          <OvertoneSessionProvider scope={scope} host={host} shell={shell} session={session} slotVersion={slotVersion}>
+          <OvertoneSessionProvider scope={scope} host={host} shell={shell} slotVersion={slotVersion}>
             <div className="ot-session-content" inert={!connected}>
               <AuthenticatedShell />
             </div>
           </OvertoneSessionProvider>
         </OvertoneProvider>
       ) : null}
-    </div>
-  );
-}
-
-function MobileSessionControls({
-  session,
-  snapshot,
-  hasRetainedScope,
-}: {
-  session: NimiAppSession;
-  snapshot: NimiAppSessionSnapshot;
-  hasRetainedScope: boolean;
-}) {
-  const { t } = useTranslation();
-  const signedIn = snapshot.identity.status === 'signed-in';
-  const checking = snapshot.identity.status === 'checking';
-  const connecting = snapshot.runtime.status === 'connecting' || snapshot.runtime.status === 'recovering';
-  const appAccount = session.account.kind === 'app-session' ? session.account : null;
-
-  return (
-    <div className="overtone-section">
-      <NimiText role="section-title">{t('Overtone.playground.wordmark')}</NimiText>
-      {hasRetainedScope ? <p>{t('Overtone.session.offlineDraft')}</p> : null}
-      <NimiText role="body">
-        {checking
-          ? t('Overtone.session.checking')
-          : !signedIn
-            ? t('Overtone.session.signedOut')
-            : connecting
-              ? t('Overtone.session.connecting')
-              : t('Overtone.session.disconnected')}
-      </NimiText>
-      {snapshot.issue ? (
-        <InlineAlert tone="warning">{snapshot.issue.actionHint || snapshot.issue.message}</InlineAlert>
-      ) : null}
-      <div className="overtone-row">
-        {!signedIn && appAccount ? (
-          <Button
-            type="button"
-            tone="primary"
-            size="sm"
-            disabled={checking || snapshot.busy !== 'none'}
-            onClick={() => void appAccount.signIn()}
-          >
-            {t('Overtone.session.signIn')}
-          </Button>
-        ) : null}
-        {signedIn ? (
-          <Button
-            type="button"
-            tone="primary"
-            size="sm"
-            disabled={connecting}
-            onClick={() => void session.connectRuntime()}
-          >
-            {t('Overtone.session.connect')}
-          </Button>
-        ) : null}
-        {signedIn && appAccount ? (
-          <Button
-            type="button"
-            tone="secondary"
-            size="sm"
-            disabled={snapshot.busy !== 'none'}
-            onClick={() => void appAccount.signOut()}
-          >
-            {t('Overtone.session.signOut')}
-          </Button>
-        ) : null}
-      </div>
     </div>
   );
 }

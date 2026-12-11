@@ -52,6 +52,26 @@ test('probeReadiness queries all five declared non-main slots via aiConfig.get({
   assert.equal(snapshot.audioSeparateAvailable, true);
 });
 
+test('a failed optional tool leaves composition available and can be checked again', async () => {
+  let unavailable = true;
+  const client = { aiConfig: { async get({ slotId }) {
+    if (slotId === 'text') return ready;
+    if (slotId === 'separate') {
+      if (unavailable) throw new Error('separation unavailable');
+      return { effectiveSelections: [{ capabilityContract: 'audio.separate', state: 'ready' }] };
+    }
+    return { effectiveSelections: [] };
+  } } };
+  const { signal } = new AbortController();
+  const partial = await probeReadiness(client, signal);
+  assert.equal(partial.runtimeStatus, 'ready');
+  assert.equal(partial.textCapabilityAvailable, true);
+  assert.equal(partial.musicCapabilityAvailable, false);
+  assert.equal(partial.audioSeparateAvailable, false);
+  unavailable = false;
+  assert.equal((await probeReadiness(client, signal)).audioSeparateAvailable, true);
+});
+
 test('disconnect drops pending readiness without publishing an abort error or refreshing a closed scope', async () => {
   const controller = new AbortController();
   const pending = deferred();

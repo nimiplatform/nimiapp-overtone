@@ -16,8 +16,8 @@ const admission = readFileSync(new URL('../ADMISSION.md', import.meta.url), 'utf
 const appSource = [mountSource, appShellSource, rendererMainSource, webMainSource, mobileMainSource, productSource].join('\n');
 
 test('platform entries delegate Nimi session handling to @nimiplatform/app-shell without bundling shell runtime', () => {
-  assert.match(rendererMainSource, /mountOvertone\(\{\s*kind:\s*'shell'\s*\}/);
-  assert.match(webMainSource, /mountOvertone\(\{\s*kind:\s*'shell'\s*\}/);
+  assert.match(rendererMainSource, /mountOvertone\(\{\s*kind:\s*'desktop'/);
+  assert.match(webMainSource, /mountOvertone\(\{\s*kind:\s*'web'/);
   assert.match(mobileMainSource, /from '@nimiplatform\/app-shell\/mobile'/);
   assert.match(mobileMainSource, /createMobileNimiAppSession/);
   assert.match(mobileMainSource, /ensureNimiShellMounted/);

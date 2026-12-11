@@ -9,7 +9,6 @@ import { OvertoneIcon } from './icons.js';
 export function BriefPanel() {
   const { t } = useTranslation();
   const { readiness } = useOvertoneState();
-  const { setAISettingsOpen } = useOvertoneActions();
   const creative = useExploration();
   const [sparksOpen, setSparksOpen] = useState(false);
   function surpriseMe() {
@@ -37,12 +36,14 @@ export function BriefPanel() {
           <Button className="ot-tool-button" tone="ghost" size="sm" onClick={surpriseMe} disabled={creative.exploring} leadingIcon={<OvertoneIcon name="shuffle" size={15} />}>{t('Overtone.studio.shuffle')}</Button>
         </div>
         <Button className="ot-explore-button" tone="primary" loading={creative.exploring}
-          disabled={!creative.idea.trim() || creative.exploring}
-          trailingIcon={<OvertoneIcon name="arrow" size={17} />} onClick={() => { if (!readiness.textCapabilityAvailable) { setAISettingsOpen(true); return; } void creative.explore(); }}>
+          disabled={!creative.idea.trim() || creative.exploring || !readiness.textCapabilityAvailable}
+          trailingIcon={<OvertoneIcon name="arrow" size={17} />} onClick={() => void creative.explore()}>
           {t(creative.exploring ? 'Overtone.playground.exploring' : 'Overtone.playground.explore')}
         </Button>
       </div>
     </div>
+    {creative.idea.trim() && readiness.runtimeStatus === 'ready' && !readiness.textCapabilityAvailable ?
+      <p role="status">{t('Overtone.setup.text')}</p> : null}
     {creative.error ? <InlineAlert tone="warning">{creative.error}</InlineAlert> : null}
     {creative.exploring ? <div className="ot-waiting" role="status" tabIndex={-1}><span className="ot-pulse" /><span>{t('Overtone.studio.exploringHint')}</span><Button tone="ghost" size="sm" onClick={creative.cancelExploration}>{t('Overtone.playground.stopExploring')}</Button></div> : null}
   </section>;

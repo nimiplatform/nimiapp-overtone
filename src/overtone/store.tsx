@@ -7,11 +7,9 @@ import { cleanupProjectStorage } from './project-cleanup.js';
 
 export interface OvertoneState {
   project: SongProject | null; readiness: ReadinessSnapshot; activeJobs: Record<string, GenerationJob>;
-  aiSettingsOpen: boolean;
 }
 type Action =
   | { type: 'readiness/set'; readiness: ReadinessSnapshot }
-  | { type: 'aiSettings/setOpen'; open: boolean }
   | { type: 'project/start'; idea?: string }
   | { type: 'brief/set'; brief: SongBrief | null }
   | { type: 'lyrics/set'; text: string; source: LyricsDocument['source'] }
@@ -46,7 +44,6 @@ type Action =
   | { type: 'job/remove'; jobId: string };
 const INITIAL_STATE: OvertoneState = {
   project: null, readiness: { runtimeStatus: 'checking', textCapabilityAvailable: false, musicCapabilityAvailable: false }, activeJobs: {},
-  aiSettingsOpen: false,
 };
 function withProject(state: OvertoneState, update: (project: SongProject) => SongProject): OvertoneState {
   return state.project ? { ...state, project: update(state.project) } : state;
@@ -55,7 +52,6 @@ function withProject(state: OvertoneState, update: (project: SongProject) => Son
 export function overtoneReducer(state: OvertoneState, action: Action): OvertoneState {
   switch (action.type) {
     case 'readiness/set': return { ...state, readiness: action.readiness };
-    case 'aiSettings/setOpen': return { ...state, aiSettingsOpen: action.open };
     case 'project/start': return { ...state, activeJobs: {}, project: {
       schemaVersion: 3, scores: [], selectedScoreId: null, projectId: makeId('proj'), createdAt: Date.now(), brief: action.idea ? { title: '', genre: '', mood: '', tempo: '', description: action.idea.slice(0,1500) } : null,
       lyrics: null, takes: [], selectedTakeId: null, comparedTakeIds: [null,null],
@@ -194,7 +190,6 @@ const CacheContext = createContext<MusicAudioCache | null>(null);
 function useStoreActions(dispatch: React.Dispatch<Action>, cache: MusicAudioCache, stateRef: React.RefObject<OvertoneState>, flush: () => Promise<void>, complete: (projectId: string, take: SongTake, score?: ScoreDocument) => Promise<void>, saveScore: (projectId: string, score: ScoreDocument) => Promise<void>, mutateProject: (projectId: string, action: Action) => Promise<void>, completeMutation: (projectId: string, action: Action) => Promise<void>) {
   return useMemo(() => ({
     setReadiness: (readiness: ReadinessSnapshot) => dispatch({ type: 'readiness/set', readiness }),
-    setAISettingsOpen: (open: boolean) => dispatch({ type: 'aiSettings/setOpen', open }),
     startProject: (idea?: string) => { cache.clear(); dispatch({ type: 'project/start', idea }); },
     setBrief: (brief: SongBrief | null) => dispatch({ type: 'brief/set', brief }),
     setLyrics: (text: string, source: LyricsDocument['source']) => dispatch({ type: 'lyrics/set', text, source }),
@@ -337,7 +332,7 @@ export function OvertoneProvider({ children, storage }: { children: ReactNode; s
   }), [enqueue, persistDocument, publish]);
   const dispatch = useCallback((action: Action) => {
     if (action.type === 'project/start' && cleaning.current) throw new Error('OVERTONE_STORAGE_CLEANING');
-    if (!hydrated.current && action.type !== 'readiness/set' && action.type !== 'aiSettings/setOpen') throw new Error('OVERTONE_STORAGE_NOT_READY');
+    if (!hydrated.current && action.type !== 'readiness/set') throw new Error('OVERTONE_STORAGE_NOT_READY');
     const before = stateRef.current;
     const next = overtoneReducer(before, action);
     publish(next);

@@ -11,11 +11,10 @@ declare const __NIMI_APP_MOBILE_CONFIG__: Omit<NimiRemoteAppConfig, 'fetch' | 'c
 
 // @nimi-authority: rule.overtone.auth.r002
 const shell = ensureNimiShellMounted();
+if (!shell) throw new Error('The document must be ready before mounting Overtone.');
 const session = createMobileNimiAppSession(__NIMI_APP_MOBILE_CONFIG__);
-if (shell) {
-  shell.attachSession(session, { autoStart: true });
-}
-const dispose = mountOvertone(shell ? { kind: 'shell' } : { kind: 'session', session }, {
+shell.attachSession(session, { autoStart: true });
+const dispose = mountOvertone({
   kind: 'mobile',
   async openMedia(scope, path) {
     const file = await cacheAndroidAsset(scope, path, path.split('/').at(-1) ?? '', 'media');
@@ -29,8 +28,6 @@ const dispose = mountOvertone(shell ? { kind: 'shell' } : { kind: 'session', ses
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     dispose();
-    if (shell) {
-      session.dispose();
-    }
+    session.dispose();
   });
 }

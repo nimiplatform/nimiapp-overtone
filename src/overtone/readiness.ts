@@ -28,47 +28,36 @@ export function effectiveCapabilityProfile(
 }
 
 export async function probeReadiness(client: NimiAppRuntimeClient, signal: AbortSignal): Promise<ReadinessSnapshot> {
-  const base: ReadinessSnapshot = {
-    runtimeStatus: 'checking',
-    textCapabilityAvailable: false,
-    musicCapabilityAvailable: false,
+  signal.throwIfAborted();
+  const results = await Promise.allSettled([
+    client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.text }),
+    client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.music }),
+    client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.transcribe }),
+    client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.voiceConvert }),
+    client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.separate }),
+  ]);
+  signal.throwIfAborted();
+  // An unavailable effect must not close a project or block unrelated tools.
+  const errors = results.filter(result => result.status === 'rejected');
+  if (errors.length === results.length) throw errors[0].reason;
+  const [text, music, transcription, voiceConvert, separation] = results.map(result =>
+    result.status === 'fulfilled' ? result.value.effectiveSelections : [],
+  );
+  const musicModel = music.find(item => item.capabilityContract === 'music.generate');
+  const transcriptionModel = transcription.find(item => item.capabilityContract === 'music.transcribe');
+  const voiceModel = voiceConvert.find(item => item.capabilityContract === 'audio.voice.convert');
+  const musicCapabilityProfile = effectiveCapabilityProfile(musicModel);
+  const musicTranscriptionCapabilityProfile = effectiveCapabilityProfile(transcriptionModel);
+  const voiceConvertCapabilityProfile = effectiveCapabilityProfile(voiceModel);
+  return {
+    runtimeStatus: 'ready',
+    textCapabilityAvailable: text.some(item => item.capabilityContract === 'text.generate' && item.state === 'ready'),
+    musicCapabilityAvailable: musicModel?.state === 'ready',
+    musicTranscriptionAvailable: transcriptionModel?.state === 'ready',
+    voiceConvertAvailable: voiceModel?.state === 'ready',
+    audioSeparateAvailable: separation.some(item => item.capabilityContract === 'audio.separate' && item.state === 'ready'),
+    ...(musicCapabilityProfile ? { musicCapabilityProfile } : {}),
+    ...(musicTranscriptionCapabilityProfile ? { musicTranscriptionCapabilityProfile } : {}),
+    ...(voiceConvertCapabilityProfile ? { voiceConvertCapabilityProfile } : {}),
   };
-
-  try {
-    signal.throwIfAborted();
-    const [textConfig, musicConfig, transcribeConfig, voiceConvertConfig, separateConfig] = await Promise.all([
-      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.text }),
-      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.music }),
-      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.transcribe }),
-      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.voiceConvert }),
-      client.aiConfig.get({ slotId: OVERTONE_AI_SLOTS.separate }),
-    ]);
-    signal.throwIfAborted();
-    const text = textConfig.effectiveSelections.find(item => item.capabilityContract === 'text.generate');
-    const music = musicConfig.effectiveSelections.find(item => item.capabilityContract === 'music.generate');
-    const transcription = transcribeConfig.effectiveSelections.find(item => item.capabilityContract === 'music.transcribe');
-    const voiceConvert = voiceConvertConfig.effectiveSelections.find(item => item.capabilityContract === 'audio.voice.convert');
-    const separation = separateConfig.effectiveSelections.find(item => item.capabilityContract === 'audio.separate');
-    const musicCapabilityProfile = effectiveCapabilityProfile(music);
-    const musicTranscriptionCapabilityProfile = effectiveCapabilityProfile(transcription);
-    const voiceConvertCapabilityProfile = effectiveCapabilityProfile(voiceConvert);
-    return {
-      ...base,
-      runtimeStatus: 'ready',
-      textCapabilityAvailable: text?.state === 'ready',
-      musicCapabilityAvailable: music?.state === 'ready',
-      musicTranscriptionAvailable: transcription?.state === 'ready',
-      voiceConvertAvailable: voiceConvert?.state === 'ready',
-      audioSeparateAvailable: separation?.state === 'ready',
-      ...(musicCapabilityProfile ? { musicCapabilityProfile } : {}),
-      ...(musicTranscriptionCapabilityProfile ? { musicTranscriptionCapabilityProfile } : {}),
-      ...(voiceConvertCapabilityProfile ? { voiceConvertCapabilityProfile } : {}),
-    };
-  } catch (error) {
-    return {
-      ...base,
-      runtimeStatus: 'unavailable',
-      runtimeErrorMessage: error instanceof Error ? error.message : String(error),
-    };
-  }
 }

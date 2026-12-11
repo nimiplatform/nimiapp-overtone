@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { NimiAppScope, NimiAppSession, NimiShellElement } from '@nimiplatform/app-shell';
+import type { NimiAppScope, NimiShellElement } from '@nimiplatform/app-shell';
 
 export type AssetMediaHandle = { readonly url: string; readonly revoke: () => Promise<void> };
 export type OvertoneHost = {
@@ -12,7 +12,6 @@ export type OvertoneSessionContextValue = {
   readonly scope: NimiAppScope;
   readonly host: OvertoneHost;
   readonly shell: NimiShellElement | null;
-  readonly session: NimiAppSession | null;
   readonly slotVersion: number;
 };
 
@@ -22,19 +21,17 @@ export function OvertoneSessionProvider({
   scope,
   host,
   shell = null,
-  session = null,
   slotVersion = 0,
   children,
 }: {
   scope: NimiAppScope;
   host: OvertoneHost;
   shell?: NimiShellElement | null;
-  session?: NimiAppSession | null;
   slotVersion?: number;
   children: ReactNode;
 }) {
   return (
-    <Context.Provider value={{ scope, host, shell, session, slotVersion }}>
+    <Context.Provider value={{ scope, host, shell, slotVersion }}>
       {children}
     </Context.Provider>
   );

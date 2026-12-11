@@ -2,7 +2,7 @@ import { openNimiLocalAppAssetMediaUrl, createNimiLocalAppStandardShellSurface }
 import { mountOvertone } from './shell/mount-overtone.js';
 
 const host = createNimiLocalAppStandardShellSurface();
-const dispose = mountOvertone({ kind: 'shell' }, {
+const dispose = mountOvertone({
   kind: 'desktop',
   async openMedia(scope, path) { scope.signal.throwIfAborted(); return openNimiLocalAppAssetMediaUrl(path); },
   async deliver(scope, path) { scope.signal.throwIfAborted(); await host.storage.assets.reveal(path); },

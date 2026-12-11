@@ -144,9 +144,7 @@ export function VoiceConvertPanel() {
     <summary>{t('Overtone.voiceConvert.title')}</summary>
     <div className="ot-score-content">
       <p>{t('Overtone.voiceConvert.intro')}</p>
-      {!available ? <InlineAlert tone="info">{t('Overtone.voiceConvert.configure')}
-        <Button tone="secondary" size="sm" onClick={() => actions.setAISettingsOpen(true)}>{t('Overtone.voiceConvert.openSettings')}</Button>
-      </InlineAlert> : null}
+      {!available ? <InlineAlert tone="info">{t('Overtone.voiceConvert.configure')}</InlineAlert> : null}
       {available ? <>
         <FieldShell label={t('Overtone.voiceConvert.source')}>
           <SelectField value={sourceTakeId} disabled={busy || otherBusy} placeholder={t('Overtone.voiceConvert.choose')} options={takes.map(take => ({ value: take.takeId, label: take.title }))} onChange={event => setSourceTakeId(event.currentTarget.value)} />

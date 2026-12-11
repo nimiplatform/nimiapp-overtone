@@ -1,7 +1,7 @@
 import { openNimiAppAssetMediaUrl, readNimiAppAssetBlob } from '@nimiplatform/kit/core/app-asset-media';
 import { mountOvertone } from './shell/mount-overtone.js';
 
-const dispose = mountOvertone({ kind: 'shell' }, {
+const dispose = mountOvertone({
   kind: 'web',
   openMedia(scope, path) { return openNimiAppAssetMediaUrl(scope.client.storage.assets, path, scope.signal); },
   async deliver(scope, path, name) {

@@ -26,7 +26,7 @@ export function GeneratePanel() {
   const { t } = useTranslation();
   const persistence = useOvertonePersistence();
   const { project, readiness } = useOvertoneState();
-  const { addTake, setJob, removeJob, rememberResult, captureJob, setAISettingsOpen } = useOvertoneActions();
+  const { addTake, setJob, removeJob, rememberResult, captureJob } = useOvertoneActions();
   const creative = useExploration();
   const intent = useMusicIntent();
   const cache = useAudioCache();
@@ -164,17 +164,16 @@ export function GeneratePanel() {
 
   if (song) return <section className="overtone-generate ot-song-generate" data-testid="overtone-music-generation">
     <div className="ot-generation-draft"><p className="overtone-generate__target">{generating ? t('Overtone.song.renderingTarget', { title: submittedTitle }) : t('Overtone.song.generationTarget', { title: song.title })}</p>
+      {!(song.sections.length ? readiness.musicCapabilityAvailable : readiness.textCapabilityAvailable) ?
+        <NimiText role="helper">{t(song.sections.length ? 'Overtone.setup.music' : 'Overtone.setup.text')}</NimiText> : null}
       {generating || song.sections.length ? <NimiText role="helper">{t(generating ? 'Overtone.song.renderingHint' : !songValid ? 'Overtone.song.incompleteDraft' : 'Overtone.song.durationHint')}</NimiText> : null}
       {notice ? <p className="ot-song-result-notice" role="status">{notice}</p> : null}
       {errorMessage ? <InlineAlert tone="warning">{errorMessage}{errorDetail ? <details><summary>{t('Overtone.playground.errorDetails')}</summary>{errorDetail}</details> : null}</InlineAlert> : null}
     </div>
     <div className="overtone-row"><Button tone={hasRecoverable ? 'secondary' : 'primary'} className="ot-generate-button" data-next-action={!song.sections.length ? 'arrange-song' : 'generate-song'}
-      loading={generating || creative.arranging} disabled={generating || creative.arranging || (!!song.sections.length && !canGenerate && readiness.musicCapabilityAvailable)}
-      onClick={() => {
-        if (!song.sections.length) { if (!readiness.textCapabilityAvailable) { setAISettingsOpen(true); return; } void creative.arrangeSong(); return; }
-        if (!readiness.musicCapabilityAvailable) { setAISettingsOpen(true); return; }
-        void generate();
-      }} leadingIcon={<OvertoneIcon name="music"/>}>
+      loading={generating || creative.arranging}
+      disabled={generating || creative.arranging || (song.sections.length ? !canGenerate : !readiness.textCapabilityAvailable)}
+      onClick={() => song.sections.length ? void generate() : void creative.arrangeSong()} leadingIcon={<OvertoneIcon name="music"/>}>
       {t(generating ? 'Overtone.song.rendering' : creative.arranging ? 'Overtone.song.arranging' : !song.sections.length ? 'Overtone.song.arrange' : 'Overtone.song.generate')}
     </Button>{creative.arranging ? <Button tone="secondary" onClick={creative.cancelSongArrangement}>{t('Overtone.text.cancel')}</Button> : null}{generating ? <Button tone="secondary" disabled={stopping} onClick={cancelGeneration}>{t('Overtone.generate.cancel')}</Button> : null}</div>
   </section>;
@@ -185,7 +184,8 @@ export function GeneratePanel() {
       {inputScore ? <p className="overtone-generate__target">{t('Overtone.score.generationTarget', { title: `${project!.scores.indexOf(inputScore) + 1}. ${inputScore.title}`, seconds: project?.scoreBudgetSeconds ?? 20 })}</p>
         : nextApply ? <p className="overtone-generate__target">{t('Overtone.studio.applyTarget', { title: focusedTitle })}</p>
         : brief ? <p className="overtone-generate__target">{t('Overtone.playground.generationTarget', { title: generating ? submittedTitle : brief.title || t('Overtone.playground.ownDirection') })}</p> : null}
-      {inputScore && !profile ? <NimiText role="helper">{t('Overtone.score.configurationNeeded')}</NimiText> : nextExplore ? <div className="ot-generation-note"><NimiText role="helper">{t('Overtone.studio.unappliedShort')}</NimiText>
+      {!nextApply && (inputScore || brief?.description.trim()) && !readiness.musicCapabilityAvailable ?
+        <NimiText role="helper">{t('Overtone.setup.music')}</NimiText> : inputScore && !profile ? <NimiText role="helper">{t('Overtone.score.configurationNeeded')}</NimiText> : nextExplore ? <div className="ot-generation-note"><NimiText role="helper">{t('Overtone.studio.unappliedShort')}</NimiText>
         <Button tone="ghost" size="sm" onClick={creative.restoreAppliedIdea}>{t('Overtone.playground.keepDirection')}</Button></div>
         : !nextApply && !canGenerate && !generating && (!brief?.description.trim() || !lyrics || readiness.musicCapabilityAvailable)
           ? <NimiText role="helper">{t(!brief?.description.trim() ? 'Overtone.playground.needDirection' : !lyrics ? 'Overtone.playground.needLyrics' : 'Overtone.playground.invalidInput')}</NimiText> : null}
@@ -211,10 +211,9 @@ export function GeneratePanel() {
         <Button type="button" tone={hasRecoverable && !nextApply ? 'secondary' : 'primary'} className="ot-generate-button" data-next-action={nextApply ? 'apply' : 'generate'} loading={generating}
           onClick={() => {
             if (nextApply) { creative.chooseDirection(creative.focusedDirection); return; }
-            if (!readiness.musicCapabilityAvailable) { setAISettingsOpen(true); return; }
             void generate();
           }}
-          disabled={generating || (nextApply ? creative.exploring : !canGenerate && readiness.musicCapabilityAvailable)}>
+          disabled={generating || (nextApply ? creative.exploring : !canGenerate)}>
           <OvertoneIcon name={nextApply ? 'arrow' : 'music'} />
           {t(generating ? 'Overtone.generate.submitting' : nextApply ? 'Overtone.studio.applyNext' : inputScore ? 'Overtone.score.generate'
             : durationSeconds === undefined ? 'Overtone.generate.modelLengthPreview' : 'Overtone.generate.submit')}

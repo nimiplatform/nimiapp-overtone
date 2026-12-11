@@ -105,9 +105,7 @@ export function TranscriptionPanel() {
     <div className="ot-score-content">
       <p>{t('Overtone.transcription.intro')}</p>
       <NimiText role="body">{source ? t('Overtone.transcription.source', { title: source.title }) : t('Overtone.transcription.selectRecording')}</NimiText>
-      {!available ? <InlineAlert tone="info">{t('Overtone.transcription.configure')}
-        <Button tone="secondary" size="sm" onClick={() => actions.setAISettingsOpen(true)}>{t('Overtone.transcription.openSettings')}</Button>
-      </InlineAlert> : null}
+      {!available ? <InlineAlert tone="info">{t('Overtone.transcription.configure')}</InlineAlert> : null}
       {available && profile ? <>
         <FieldShell label={t('Overtone.transcription.part')}>
           <SelectField value={selectedPart} disabled={busy || otherBusy} options={profile.transcriptionParts.map(value => ({ value, label: t(`Overtone.transcription.parts.${value}`) }))}

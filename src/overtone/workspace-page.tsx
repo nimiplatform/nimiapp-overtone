@@ -19,7 +19,6 @@ import { useOvertoneActions, useOvertonePlayback, useOvertoneState, useOvertoneP
 import { BriefPanel, SoundNotes } from './panels/brief-panel.js';
 import { LyricsPanel } from './panels/lyrics-panel.js';
 import { GeneratePanel } from './panels/generate-panel.js';
-import { AIConfigPanel } from './panels/ai-config-panel.js';
 import { IterationPanel } from './panels/iteration-panel.js';
 import { TakesPanel } from './panels/takes-panel.js';
 import { VoiceConvertPanel } from './panels/voice-convert-panel.js';
@@ -184,10 +183,7 @@ function WorkspaceInner() {
 }
 
 function OvertoneScreen({ children, onCloseProject }: { children: ReactNode; onCloseProject?: () => void }) {
-  const { host, shell, session } = useOvertoneSession();
-  const mobileAccount = !shell && session?.account.kind === 'app-session' ? session.account : null;
   const { t, i18n } = useTranslation();
-  const { readiness } = useOvertoneState();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const persistence = useOvertonePersistence();
@@ -199,30 +195,12 @@ function OvertoneScreen({ children, onCloseProject }: { children: ReactNode; onC
         <div className="overtone-brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 15c0-7 7-12 12-12s12 5 12 12-7 12-12 12S3 22 3 15Z" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M9 15c0-5 3-9 6-9s6 4 6 9-3 9-6 9-6-4-6-9Z" fill="none" stroke="currentColor" strokeWidth="2"/></svg><strong>{t('Overtone.playground.wordmark')}</strong></div>
         <span className="ot-header-purpose">{t('Overtone.studio.headerPurpose')}</span>
         <div className="overtone-language-bar">
-          <span className="ot-connection" data-ready={readiness.runtimeStatus === 'ready'}><i />{t(readiness.runtimeStatus === 'ready' ? 'Overtone.studio.connected' : readiness.runtimeStatus === 'checking' ? 'Overtone.common.status.checking' : 'Overtone.common.status.unavailable')}</span>
           {onCloseProject ? <Button className="ot-tool-button ot-new-session" tone="ghost" size="sm" aria-keyshortcuts="Control+N Meta+N"
             disabled={persistence.status === 'loading' || persistence.status === 'load-failed' || persistence.maintenance.busy}
             leadingIcon={<OvertoneIcon name="plus" size={16} />} onClick={onCloseProject}>{t('Overtone.studio.newSession')}</Button> : null}
-          <AIConfigPanel />
-          {host.kind !== 'mobile' || shell ? <nimi-status-pill variant="compact" align="end" /> : null}
           <Popover open={preferencesOpen} onOpenChange={setPreferencesOpen}>
             <PopoverTrigger asChild><Button className="ot-settings-button" tone="ghost" size="sm" aria-label={t('Overtone.studio.preferences')}><OvertoneIcon name="settings" size={19} /></Button></PopoverTrigger>
             <PopoverContent align="end" className="ot-preferences">
-              {host.kind !== 'desktop' ? (
-                <section className="ot-preferences__row ot-preferences__account">
-                  {mobileAccount && session ? (
-                    <div className="overtone-row">
-                      <Button type="button" tone="secondary" size="sm" onClick={() => { setPreferencesOpen(false); session.disconnectRuntime(); }}>
-                        {t('Overtone.session.disconnect')}
-                      </Button>
-                      <Button type="button" tone="secondary" size="sm" onClick={() => { setPreferencesOpen(false); void mobileAccount.signOut(); }}>
-                        {t('Overtone.session.signOut')}
-                      </Button>
-                    </div>
-                  ) : null}
-                  <NimiText role="helper">{t('Overtone.session.signOutHint')}</NimiText>
-                </section>
-              ) : null}
               <div className="ot-preferences__row">
                 <span className="ot-preferences__label"><OvertoneIcon name="sun" size={14} />{t('Overtone.scheme.ariaLabel')}</span>
                 <SchemeToggle />

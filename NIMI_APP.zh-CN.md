@@ -1,6 +1,6 @@
 # Overtone (泛音) 使用指南
 
-欢迎使用 Overtone！这是一个以个人 Runtime 为核心的 AI 音乐探索与创作工坊。你可以从一段情绪、一个场景或几句歌词出发，探索多元音乐方向，细化段落编排与 ABC/MIDI 乐谱，并在多版本录音架中对比打磨曲目。
+你可以从一段情绪、一个场景或几句歌词出发，探索多元音乐方向，细化段落编排与 ABC/MIDI 乐谱，并在多版本录音架中对比打磨曲目。
 
 ## 连接、平台与账号
 
@@ -8,7 +8,7 @@
 - **网页版（已上线）**：可从 [nimi.ai/apps/overtone](https://nimi.ai/apps/overtone) 进入 [overtone.nimi.xyz](https://overtone.nimi.xyz/)，通过 Nimi 官方登录连接此账号的主 PC Runtime。首次接入该来源需要在主 PC 的 Nimi Home 设置中确认一次；普通内容更新沿用原授权，来源或权限声明发生实质变更时会再次提示确认。
 - **Android 测试版**：目前仍为本地测试形态，尚未公开发布。
 
-使用期间，主 PC 的 Nimi Home 与 Runtime 需要保持运行。断线后当前页面保留未保存的编辑，恢复连接后请显式重试保存或查询原任务，应用不会自动重发生成。退出账号或关闭页面会清除尚未保存的编辑；账号操作在右上角偏好设置中，网页版退出只结束该 App 的会话。
+使用期间，主 PC 的 Nimi Home 与 Runtime 需要保持运行。断线后当前页面保留未保存的编辑，恢复连接后请显式重试保存或查询原任务，应用不会自动重发生成。退出账号或关闭页面会清除尚未保存的编辑；可从侧边的 Nimi 按钮管理账号，网页版退出只结束该 App 的会话。
 
 ---
 
@@ -45,7 +45,7 @@
 
 ## 主机与模型配置要求
 
-请先在主 PC 的 Nimi Home 中准备好本地模型或云端连接，再在 Overtone 右上角「AI 设置」中绑定所需能力：
+请先在主 PC 的 Nimi Home 中准备好本地模型或云端连接，再点侧边的 Nimi 按钮，按需选择模型：
 - **`text.generate`（文字生成，探索与编排需要）**：生成三组音乐方向、编排方案与歌词建议（手工编写提示与歌词不强制要求）。
 - **`music.generate`（音乐生成，生成音频需要）**：渲染试听小样、完整歌曲及按谱生成音频。
 - **`music.transcribe`（录音转谱，可选）**：从已有录音估算可编辑的 ABC 乐谱草稿。
@@ -65,4 +65,4 @@
 
 ## 帮助与反馈
 
-如遇到模型配置、连接或使用问题，请先检查主 PC 的 Nimi Home 运行状态与「AI 设置」能力绑定，也可前往 [GitHub 仓库](https://github.com/nimiplatform/nimiapp-overtone) 或 [问题反馈页](https://github.com/nimiplatform/nimiapp-overtone/issues) 提交说明。
+如遇到模型配置、连接或使用问题，请先检查主 PC 的 Nimi Home 运行状态，再点侧边的 Nimi 按钮检查所选模型，也可前往 [GitHub 仓库](https://github.com/nimiplatform/nimiapp-overtone) 或 [问题反馈页](https://github.com/nimiplatform/nimiapp-overtone/issues) 提交说明。

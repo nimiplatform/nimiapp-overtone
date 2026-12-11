@@ -50,7 +50,10 @@ const storedProject = () => JSON.stringify(saved(observed.state.project.projectI
 async function mount() {
   root = createRoot(document.getElementById('root'));
   await act(async () => root.render(React.createElement(ComponentHarness, { storage, openMedia, observe: value => { observed = value; } })));
-  for (let attempt = 0; observed.persistence.status === 'loading' && attempt < 100; attempt++) await act(async () => new Promise(resolve => setImmediate(resolve)));
+  const deadline = performance.now() + 3000;
+  while (observed.persistence.status === 'loading' && performance.now() < deadline) {
+    await act(async () => new Promise(resolve => setTimeout(resolve, 5)));
+  }
   assert.equal(observed.persistence.status, 'saved', observed.persistence.error);
 }
 async function unmount() { if (root) { await act(async () => root.unmount()); root = null; } }
@@ -66,6 +69,20 @@ async function click(label, times = 1) {
 }
 test.beforeEach(async () => { writeFailure = false; documents.clear(); localStorage.clear(); storage.assetBodies.clear(); storage.assetRecords.clear(); sources.length = 0; await mount(); });
 test.afterEach(unmount);
+
+test('manual sound notes remain editable without a text or music model', async () => {
+  await startProject();
+  await change(({ actions, creative }) => {
+    actions.setReadiness({ runtimeStatus: 'ready', textCapabilityAvailable: false, musicCapabilityAvailable: false });
+    creative.setIdea('Sparse piano, in three');
+  });
+  const useOwnIdea = document.querySelector('.ot-sound-notes button');
+  assert.equal(useOwnIdea.disabled, false);
+  await act(async () => useOwnIdea.click());
+  assert.equal(observed.state.project.brief.description, 'Sparse piano, in three');
+  assert.equal(document.querySelector('#overtone-brief-description').value, 'Sparse piano, in three');
+  assert.equal(document.querySelector('.ot-generate-button').disabled, true);
+});
 test.after(() => dom.window.close());
 
 test('switching cached takes starts and loops B over its visible default range, not A trim', async () => {
