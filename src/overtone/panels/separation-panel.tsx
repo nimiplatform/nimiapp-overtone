@@ -1,3 +1,4 @@
+import { ModelSetup } from './model-setup.js';
 import { scrollIntoView } from '../motion.js';
 import { useEffect, useRef, useState } from 'react';
 import { Button, FieldShell, InlineAlert, NimiText, SelectField, TextField } from '@nimiplatform/kit/ui';
@@ -115,7 +116,7 @@ export function SeparationPanel() {
     <summary>{t('Overtone.separation.title')}</summary>
     <div className="ot-score-content">
       <p>{t('Overtone.separation.intro')}</p>
-      {!available ? <InlineAlert tone="info">{t('Overtone.separation.configure')}</InlineAlert> : null}
+      {!available ? <ModelSetup slotId="separate" /> : null}
       {available ? <>
         <FieldShell label={t('Overtone.separation.source')}>
           <SelectField value={sourceTakeId} disabled={busy || otherBusy} placeholder={t('Overtone.separation.choose')} options={takes.map(take => ({ value: take.takeId, label: take.title }))} onChange={event => setSourceTakeId(event.currentTarget.value)} />

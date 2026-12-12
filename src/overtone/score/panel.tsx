@@ -1,3 +1,4 @@
+import { ScoreModelHint } from '../panels/model-setup.js';
 import { useEffect, useRef, useState } from 'react';
 import abcjs from 'abcjs';
 import { Midi } from '@tonejs/midi';
@@ -42,9 +43,12 @@ export function ScorePanel() {
   const selected = project?.scores.find(score => score.scoreId === project.selectedScoreId);
   const generationBusy = Object.keys(activeJobs).length > 0 || persistence.operationCount > 0 || persistence.maintenance.busy;
   const musicProfile = readiness.musicCapabilityProfile?.detail?.oneofKind === 'music' ? readiness.musicCapabilityProfile.detail.music : undefined;
+  const loadedScoreId = useRef<string | undefined>(undefined);
   const scoreHint = selected ? scoreGenerationHint(readiness, selected) : null;
   const maxDurationSeconds = musicProfile?.maxDurationSeconds ?? MAX_MUSIC_DURATION_SECONDS;
   useEffect(() => {
+    if (open && selected && loadedScoreId.current === selected.scoreId) return;
+    loadedScoreId.current = undefined;
     const controller = new AbortController();
     setSource(''); setMidi(null); setDraft(null); setConversion(null); setError('');
     if (!open || !selected) return () => controller.abort();
@@ -57,6 +61,7 @@ export function ScorePanel() {
       } else {
         const value = new Midi(bytes); setMidi(value); setVoice(String(listMidiTracks(value)[0]?.index ?? ''));
       }
+      loadedScoreId.current = selected.scoreId;
     }).catch(cause => { if (!controller.signal.aborted) setError(String(cause)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -132,7 +137,7 @@ export function ScorePanel() {
           {project?.generationScoreId ? <Button tone="ghost" onClick={() => useScoreForGeneration(null)}>{t('Overtone.score.clearCondition')}</Button> : null}
           <Button tone="ghost" onClick={() => void host.deliver(scope, selected.asset.relativePath, selected.asset.relativePath.split('/').at(-1)!).catch(cause => setError(String(cause)))}>{host.kind === 'mobile' ? t('Overtone.score.share') : host.kind === 'web' ? t('Overtone.score.download') : t('Overtone.score.reveal')}</Button>
         </div>
-        {scoreHint ? <p>{t(scoreHint)}</p> : <FieldShell label={t('Overtone.score.budget')}>
+        {scoreHint ? <ScoreModelHint hint={scoreHint} /> : <FieldShell label={t('Overtone.score.budget')}>
           <SelectField value={String(project?.scoreBudgetSeconds ?? 20)} disabled={generationBusy}
             options={[20, 60, 120, 180].filter(seconds => seconds <= maxDurationSeconds).map(seconds => ({ value: String(seconds), label: t('Overtone.score.seconds', { count: seconds }) }))}
             onChange={event => setScoreBudget(Number(event.currentTarget.value))} />

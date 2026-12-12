@@ -1,3 +1,4 @@
+import { ModelSetup } from './model-setup.js';
 import { Button, NimiText } from '@nimiplatform/kit/ui';
 import { useTranslation } from 'react-i18next';
 import { useOvertoneState } from '../store.js';
@@ -17,6 +18,6 @@ export function IterationPanel() {
     <div className="overtone-row">{['dream', 'dance', 'stripped'].map((key) => <Button key={key} tone="secondary" size="sm"
       disabled={!readiness.textCapabilityAvailable || creative.exploring || creative.arranging || creative.musicBusy}
       onClick={() => { void creative.explore(selected, t(`Overtone.playground.reinterpret.${key}.prompt`)); }}>{t(`Overtone.playground.reinterpret.${key}.name`)}</Button>)}</div>
-    <NimiText role="caption">{t(!readiness.textCapabilityAvailable ? 'Overtone.setup.text' : 'Overtone.playground.reinterpretHint')}</NimiText>
+    {!readiness.textCapabilityAvailable ? <ModelSetup slotId="text" /> : <NimiText role="caption">{t('Overtone.playground.reinterpretHint')}</NimiText>}
   </section>;
 }

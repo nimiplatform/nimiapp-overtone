@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import {
   getNimiShell,
   waitForNimiShell,
-  type NimiAppScope,
   type NimiAppSessionSnapshot,
   type NimiShellElement,
 } from '@nimiplatform/app-shell';
 import { OvertoneSessionProvider, type OvertoneHost } from './auth/app-session.js';
 import { OvertoneProvider } from '../overtone/store.js';
 import { bindProjectStorage } from '../overtone/session-storage.js';
+import { workspaceView } from './auth/workspace-view.js';
 import { AuthenticatedShell } from './authenticated-shell.js';
 
 const REVOCATION_REASON_CODES = new Set([
@@ -38,7 +38,6 @@ function isRevocationSnapshot(snapshot: NimiAppSessionSnapshot): boolean {
 function useShellConnection(): {
   readonly shell: NimiShellElement | null;
   readonly snapshot: NimiAppSessionSnapshot;
-  readonly scopeFromShell: NimiAppScope | null;
   readonly revoked: boolean;
   readonly slotVersion: number;
 } {
@@ -49,10 +48,6 @@ function useShellConnection(): {
   const [snapshot, setSnapshot] = useState<NimiAppSessionSnapshot>(() => {
     const existing = getNimiShell();
     return existing?.ready ? existing.snapshot : EMPTY_SNAPSHOT;
-  });
-  const [scopeFromShell, setScopeFromShell] = useState<NimiAppScope | null>(() => {
-    const existing = getNimiShell();
-    return existing?.ready ? existing.scope : null;
   });
   const [revoked, setRevoked] = useState(false);
   const [slotVersion, setSlotVersion] = useState(0);
@@ -65,36 +60,15 @@ function useShellConnection(): {
     const syncFromTarget = (target: NimiShellElement) => {
       const next = target.snapshot;
       setSnapshot(next);
-      setScopeFromShell(next.runtime.status === 'connected' ? (target.scope ?? next.runtime.scope) : next.webView?.scope ?? null);
-      if (isRevocationSnapshot(next) || next.identity.status !== 'signed-in') {
-        setRevoked(isRevocationSnapshot(next));
-      } else if (next.runtime.status === 'connected') {
-        setRevoked(false);
-      }
+      if (isRevocationSnapshot(next)) setRevoked(true);
+      else if (next.runtime.status === 'connected' && next.identity.status === 'signed-in') setRevoked(false);
     };
-    const onStateChange = (event: CustomEvent<{ readonly snapshot: NimiAppSessionSnapshot }>) => {
-      if (disposed) return;
-      const next = event.detail.snapshot;
-      setSnapshot(next);
-      setScopeFromShell(next.runtime.status === 'connected' ? next.runtime.scope : next.webView?.scope ?? null);
-      if (isRevocationSnapshot(next)) {
-        setRevoked(true);
-      } else if (next.runtime.status === 'connected' && next.identity.status === 'signed-in') {
-        setRevoked(false);
-      }
-    };
-    const onScopeChange = (event: CustomEvent<{ readonly scope: NimiAppScope | null }>) => {
-      if (disposed) return;
-      setScopeFromShell(event.detail.scope);
-    };
-    const onReady = () => {
-      if (disposed || !activeShell) return;
-      syncFromTarget(activeShell);
+    const onStateChange = () => {
+      if (!disposed && activeShell) syncFromTarget(activeShell);
     };
     const onRevoked = () => {
       if (disposed) return;
       setRevoked(true);
-      setScopeFromShell(null);
       if (activeShell) setSnapshot(activeShell.snapshot);
     };
     const onSlotChange = () => {
@@ -107,9 +81,8 @@ function useShellConnection(): {
       activeShell = target;
       setShell(target);
       syncFromTarget(target);
-      target.addEventListener('nimi:ready', onReady);
+      target.addEventListener('nimi:ready', onStateChange);
       target.addEventListener('nimi:state-change', onStateChange);
-      target.addEventListener('nimi:scope-change', onScopeChange);
       target.addEventListener('nimi:revoked', onRevoked);
       target.addEventListener('nimi:slot-change', onSlotChange);
     };
@@ -127,9 +100,8 @@ function useShellConnection(): {
       disposed = true;
       controller.abort();
       if (activeShell) {
-        activeShell.removeEventListener('nimi:ready', onReady);
+        activeShell.removeEventListener('nimi:ready', onStateChange);
         activeShell.removeEventListener('nimi:state-change', onStateChange);
-        activeShell.removeEventListener('nimi:scope-change', onScopeChange);
         activeShell.removeEventListener('nimi:revoked', onRevoked);
         activeShell.removeEventListener('nimi:slot-change', onSlotChange);
       }
@@ -139,7 +111,6 @@ function useShellConnection(): {
   return {
     shell,
     snapshot,
-    scopeFromShell,
     revoked,
     slotVersion,
   };
@@ -148,58 +119,18 @@ function useShellConnection(): {
 // @nimi-authority: rule.overtone.auth.r001
 export function App({ host }: { host: OvertoneHost }) {
   const { t } = useTranslation();
-  const { shell, snapshot, scopeFromShell, revoked, slotVersion } = useShellConnection();
-  const signedIn = snapshot.identity.status === 'signed-in';
+  const { shell, snapshot, revoked, slotVersion } = useShellConnection();
   const connected = snapshot.runtime.status === 'connected';
-  const revokedOrPaused = revoked || isRevocationSnapshot(snapshot);
-  const retained = useRef<{ readonly scope: NimiAppScope; readonly viewKey: string } | undefined>(undefined);
-
-  let stableViewKey: string | null = null;
-  if (revokedOrPaused || !signedIn) {
-    if (revokedOrPaused || snapshot.identity.status !== 'checking') {
-      retained.current = undefined;
-    }
-  } else if (host.kind === 'web') {
-    stableViewKey = snapshot.webView?.viewKey ?? null;
-    if (!stableViewKey) {
-      retained.current = undefined;
-    } else if (snapshot.runtime.status === 'connected') {
-      retained.current = { scope: snapshot.runtime.scope, viewKey: stableViewKey };
-    } else if (scopeFromShell) {
-      retained.current = { scope: scopeFromShell, viewKey: stableViewKey };
-    } else if (retained.current?.viewKey !== stableViewKey) {
-      retained.current = undefined;
-    }
-  } else if (host.kind === 'mobile') {
-    if (snapshot.runtime.status === 'unavailable') {
-      retained.current = undefined;
-    } else {
-      stableViewKey = snapshot.identity.viewKey;
-      if (snapshot.runtime.status === 'connected') {
-        retained.current = { scope: snapshot.runtime.scope, viewKey: stableViewKey };
-      } else if (scopeFromShell) {
-        retained.current = { scope: scopeFromShell, viewKey: stableViewKey };
-      } else if (retained.current?.viewKey !== stableViewKey) {
-        retained.current = undefined;
-      }
-    }
-  } else if (snapshot.runtime.status === 'connected') {
-    stableViewKey = snapshot.runtime.scope.viewKey;
-    retained.current = { scope: snapshot.runtime.scope, viewKey: stableViewKey };
-  } else if (scopeFromShell) {
-    stableViewKey = scopeFromShell.viewKey;
-    retained.current = { scope: scopeFromShell, viewKey: stableViewKey };
-  } else {
-    retained.current = undefined;
-  }
-
-  const scope = retained.current?.scope;
-  const viewKey = stableViewKey ?? retained.current?.viewKey ?? null;
+  const retained = useRef<ReturnType<typeof workspaceView>>(undefined);
+  retained.current = revoked || isRevocationSnapshot(snapshot)
+    ? undefined
+    : workspaceView(host.kind, snapshot, retained.current);
+  const { scope, viewKey } = retained.current ?? {};
   const storage = useMemo(() => (scope ? bindProjectStorage(scope) : undefined), [scope]);
 
   return (
     <div className="ot-session-shell">
-      {!connected && scope ? (
+      {host.kind === 'mobile' && !connected && scope ? (
         <section className="ot-session-disconnected">
           <p>{t('Overtone.session.offlineDraft')}</p>
         </section>

@@ -8,7 +8,7 @@ Write a few lines of lyrics or import a recording. Arrange sections, edit an ABC
 - **Web (Published)**: Open [overtone.nimi.xyz](https://overtone.nimi.xyz/) (or launch from [nimi.ai/apps/overtone](https://nimi.ai/apps/overtone)) and sign in with your official Nimi account to connect to your primary PC Runtime. First-time access requires one-time source confirmation in Nimi Home on your primary PC; routine content updates reuse that grant unless the source or requested permissions change materially.
 - **Android Preview**: Remains a local test build and is not publicly released yet.
 
-Keep Nimi Home and Runtime running on your primary PC while working. If the connection drops, unsaved edits remain on the current page so you can explicitly retry saving or check original jobs once reconnected—Overtone never silently resubmits generation jobs. Signing out or closing the page clears unsaved edits. Use the Nimi button on the side to manage your account. Signing out on the Web ends only this App's session.
+Keep Nimi Home and Runtime running on your primary PC. If the Web connection drops briefly, keep the page open. After reconnecting to the same workspace, retry saving your edits or check the original job. Overtone does not restart generation automatically. Signing out, closing the page or switching to a different PC or access source clears unsaved edits. Open Nimi Center with the **Nimi** button on the side to manage your account. Signing out on the Web ends only this App's session.
 
 ---
 
@@ -45,7 +45,8 @@ Keep Nimi Home and Runtime running on your primary PC while working. If the conn
 
 ## Primary PC & Model Configuration
 
-Prepare your local models or cloud connectors in Nimi Home on your primary PC, then use the **Nimi** button on the side to choose models for the tools you use.
+Prepare local models or cloud connectors in Nimi Home on your primary PC. Open Nimi Center with the **Nimi** button on the side to choose a model for each tool. When a tool needs a model, its selection button opens that choice directly. For example, **Choose a music model** opens music generation settings and keeps the score you’re editing in place.
+
 - **`text.generate` (for direction exploration & song arrangement)**: Generates three musical directions, section plans, and lyric drafts (manual writing does not require text generation).
 - **`music.generate` (for audio rendering)**: Renders sketches, full songs, and score-conditioned tracks.
 - **`music.transcribe` (optional)**: Estimates editable ABC scores from saved recordings.

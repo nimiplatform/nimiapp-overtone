@@ -1,3 +1,4 @@
+import { ModelSetup } from './model-setup.js';
 import { scrollIntoView } from '../motion.js';
 import { useEffect, useRef, useState } from 'react';
 import { Button, FieldShell, InlineAlert, NimiText, SelectField, TextField } from '@nimiplatform/kit/ui';
@@ -144,7 +145,7 @@ export function VoiceConvertPanel() {
     <summary>{t('Overtone.voiceConvert.title')}</summary>
     <div className="ot-score-content">
       <p>{t('Overtone.voiceConvert.intro')}</p>
-      {!available ? <InlineAlert tone="info">{t('Overtone.voiceConvert.configure')}</InlineAlert> : null}
+      {!available ? <ModelSetup slotId="voice-convert" /> : null}
       {available ? <>
         <FieldShell label={t('Overtone.voiceConvert.source')}>
           <SelectField value={sourceTakeId} disabled={busy || otherBusy} placeholder={t('Overtone.voiceConvert.choose')} options={takes.map(take => ({ value: take.takeId, label: take.title }))} onChange={event => setSourceTakeId(event.currentTarget.value)} />

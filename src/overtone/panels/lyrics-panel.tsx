@@ -1,3 +1,4 @@
+import { ModelSetup } from './model-setup.js';
 import { useEffect, useRef, useState } from 'react';
 import { Button, InlineAlert, NimiText, TextareaField } from '@nimiplatform/kit/ui';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +54,7 @@ export function LyricsPanel() {
         <Button tone="secondary" size="sm" disabled={generating || !brief?.description || !readiness.textCapabilityAvailable} onClick={() => void generate()}>
           {t(generating ? 'Overtone.lyrics.writing' : lyrics?.text ? 'Overtone.lyrics.regenerate' : 'Overtone.lyrics.generate')}
         </Button></div>
+      {brief?.description && !readiness.textCapabilityAvailable ? <ModelSetup slotId="text" /> : null}
       <TextareaField rows={7} maxLength={6000} aria-label={t('Overtone.lyrics.title')} value={lyrics?.text ?? ''}
         onChange={(event) => setLyrics(event.target.value, lyrics?.source === 'assistant' || lyrics?.source === 'mixed' ? 'mixed' : 'manual')}
         placeholder={t('Overtone.lyrics.placeholder')} />

@@ -14,7 +14,7 @@ export const overtoneI18nResources = {
         "transcription": {
           "title": "Find the score in a recording", "intro": "Make an editable score draft from a recording. Notes and chords are estimates; lyrics need to be provided separately. Compare the draft with the original before making a new arrangement.",
           "source": "Recording: {{title}}", "selectRecording": "Select one of your saved recordings first.",
-          "configure": "Use the Nimi button on the side to choose a transcription model that produces ABC scores.",
+          "configure": "Choose an ABC transcription model",
           "part": "What to transcribe", "parts": { "vocal-melody": "Vocal melody", "lead-sheet": "Melody and chords", "full-arrangement": "Full arrangement" },
           "range": "Recording range", "full": "Whole recording", "selection": "Choose a time range", "start": "Start in seconds (blank = beginning)", "end": "End in seconds (blank = end)",
           "run": "Make a score draft", "saved": "The score and available musical timeline are saved with the original recording.",
@@ -29,7 +29,7 @@ export const overtoneI18nResources = {
           "title": "Voice conversion",
           "shortLabel": "Voice conversion",
           "intro": "Convert one vocal into another voice, keep the accompaniment you specify, then mix them. The source vocal, the target voice reference and the accompaniment stay three separate inputs. Existing recordings are never changed.",
-          "configure": "Use the Nimi button on the side to choose a voice conversion model.",
+          "configure": "Choose a voice conversion model",
           "source": "Source vocal", "choose": "Choose a recording",
           "range": "Vocal range", "targetRange": "Voice reference range", "full": "Whole recording", "selection": "Choose a time range",
           "start": "Start in seconds (blank = beginning)", "end": "End in seconds (blank = end)",
@@ -70,7 +70,7 @@ export const overtoneI18nResources = {
           "title": "Separate vocals and background",
           "shortLabel": "Separation",
           "intro": "Split one of your recordings into vocals and background. Ask for instrument stems when the selected configuration supports them. The source recording stays unchanged.",
-          "configure": "Use the Nimi button on the side to choose a stem separation model.",
+          "configure": "Choose a stem separation model",
           "source": "Recording to separate", "choose": "Choose a recording",
           "range": "Range to separate", "full": "Whole recording", "selection": "Choose a time range",
           "start": "Start in seconds (blank = beginning)", "end": "End in seconds (blank = end)",
@@ -149,7 +149,7 @@ export const overtoneI18nResources = {
           "editRejected": "This change would create invalid timing, overlaps or a broken tie. The last valid melody is kept.",
           "saveCopy": "Save this melody as a new score",
           "unavailable": "This score operation could not be completed. The original is kept; review the details or try another melody voice.",
-          "configurationNeeded": "Use the Nimi button on the side to choose a music model that can generate from this score.",
+          "configurationNeeded": "This score needs a model that supports its format.",
           "convertToAbc": "This model accepts ABC scores. Make an editable melody copy and save it as ABC, or choose another music model.",
           "convertToMidi": "This model accepts MIDI scores. Review the MIDI conversion below or choose another music model.",
           "modelSizeLimit": "This score exceeds the selected model’s size limit. Use a smaller score or choose another music model.",
@@ -313,7 +313,7 @@ export const overtoneI18nResources = {
           "ownDirection": "Your own direction",
           "keepDirection": "Keep the current direction",
           "waveformOnListen": "Listen to load",
-          "musicRejected": "The music engine couldn't accept this input, but your draft is kept. Check your lyrics or choose a different music model using the Nimi button on the side.",
+          "musicRejected": "The music engine couldn't accept this input, but your draft is kept. Check your lyrics or choose a different music model in Nimi Center.",
           "errorDetails": "Technical details",
           "energy": "Energy",
           "energyLow": "Weightless",
@@ -419,8 +419,8 @@ export const overtoneI18nResources = {
           }
         },
         "setup": {
-          "text": "Choose a text model with the Nimi button on the side to explore or arrange a song.",
-          "music": "Choose a music model with the Nimi button on the side to render audio."
+          "text": "Choose a text model",
+          "music": "Choose a music model"
         },
         "language": {
           "ariaLabel": "Language",
@@ -581,7 +581,7 @@ export const overtoneI18nResources = {
         "transcription": {
           "title": "从录音提取乐谱", "intro": "从录音中提取可编辑的乐谱草稿。音符与和弦由模型估算，歌词需另行填写。改编前请先对照原曲核实。",
           "source": "当前录音：{{title}}", "selectRecording": "请先选中一段已保存的录音。",
-          "configure": "用侧边的 Nimi 按钮选择支持输出 ABC 乐谱的转谱模型。",
+          "configure": "选择支持 ABC 的转谱模型",
           "part": "提取内容", "parts": { "vocal-melody": "人声旋律", "lead-sheet": "旋律与和弦", "full-arrangement": "完整编配" },
           "range": "录音范围", "full": "整段录音", "selection": "指定时间范围", "start": "起点（秒，留空从头开始）", "end": "终点（秒，留空直到结尾）",
           "run": "提取乐谱草稿", "saved": "已保存乐谱与可用的音乐时间线，原始录音保持不变。",
@@ -596,7 +596,7 @@ export const overtoneI18nResources = {
           "title": "换声",
           "shortLabel": "换声",
           "intro": "将源人声转换为另一段录音中的目标音色，并与你指定的伴奏混音。源人声、声音参考与伴奏作为三项独立输入，原有录音均不会被改动。",
-          "configure": "用侧边的 Nimi 按钮选择换声模型。",
+          "configure": "选择换声模型",
           "source": "源人声", "choose": "选择一段录音",
           "range": "人声范围", "targetRange": "声音参考范围", "full": "整段录音", "selection": "指定时间范围",
           "start": "起点（秒，留空从头开始）", "end": "终点（秒，留空直到结尾）",
@@ -637,7 +637,7 @@ export const overtoneI18nResources = {
           "title": "分离人声与背景",
           "shortLabel": "分离",
           "intro": "将录音拆分为人声与背景。若所选配置支持，还可以分离乐器声部。原录音不会被改动。",
-          "configure": "用侧边的 Nimi 按钮选择音频分离模型。",
+          "configure": "选择音频分离模型",
           "source": "要分离的录音", "choose": "选择一段录音",
           "range": "分离范围", "full": "整段录音", "selection": "指定时间范围",
           "start": "起点（秒，留空从头开始）", "end": "终点（秒，留空直到结尾）",
@@ -716,7 +716,7 @@ export const overtoneI18nResources = {
           "editRejected": "此次修改会导致时值无效、音符重叠或连音线不匹配，已保留上一次的有效旋律。",
           "saveCopy": "把这条旋律保存为新乐谱",
           "unavailable": "暂时无法完成这项乐谱操作。原谱仍在，请查看详情或选择另一条旋律声部。",
-          "configurationNeeded": "用侧边的 Nimi 按钮选择支持这份乐谱的音乐模型。",
+          "configurationNeeded": "这份乐谱需要支持其格式的音乐模型。",
           "convertToAbc": "当前模型支持 ABC。可以把这份 MIDI 制作成可编辑的旋律副本并另存为 ABC，或更换音乐模型。",
           "convertToMidi": "当前模型支持 MIDI。可以在下方查看这份 ABC 转换为 MIDI 后的变化，或更换音乐模型。",
           "modelSizeLimit": "这份乐谱超过当前模型的大小限制。请选用更小的乐谱或更换音乐模型。",
@@ -880,7 +880,7 @@ export const overtoneI18nResources = {
           "ownDirection": "你的自由创作",
           "keepDirection": "沿用当前方向",
           "waveformOnListen": "点击试听后载入",
-          "musicRejected": "当前音乐引擎无法接受这组创作输入。草稿已保留。请检查歌词，或用侧边的 Nimi 按钮更换音乐模型。",
+          "musicRejected": "当前音乐引擎无法接受这组创作输入。草稿已保留。请检查歌词，或在 Nimi Center 更换音乐模型。",
           "errorDetails": "查看错误详情",
           "energy": "能量",
           "energyLow": "轻得失重",
@@ -986,8 +986,8 @@ export const overtoneI18nResources = {
           }
         },
         "setup": {
-          "text": "用侧边的 Nimi 按钮选择文字模型，再探索灵感或编排段落。",
-          "music": "用侧边的 Nimi 按钮选择音乐模型，再生成音频。"
+          "text": "选择文字模型",
+          "music": "选择音乐模型"
         },
         "language": {
           "ariaLabel": "语言",

@@ -217,6 +217,10 @@ test('mobile build starts from its remote session entry and injects shell bootst
   assert.ok(bootstrapMatch, 'mobile index.html missing #nimi-shell-bootstrap');
   const bootstrap = JSON.parse(bootstrapMatch[1]);
   assert.equal(bootstrap.appId, 'nimi.overtone');
+  assert.equal(bootstrap.carrier, 'mobile');
+  assert.equal(bootstrap.description, manifestSource.locales.en.summary);
+  assert.equal(bootstrap.slug, manifestSource.public_slug);
+  assert.deepEqual(bootstrap.aiSlots, EXPECTED_WEB_BUNDLE_MANIFEST.shell_bootstrap.aiSlots);
   assert.equal(bootstrap.accessMode, 'auth-required');
   assert.equal(bootstrap.clientId, undefined, 'mobile bootstrap must not auto-start a web session');
   assert.deepEqual(bootstrap.aiSlots.map(slot => slot.slotId), ['text', 'music', 'transcribe', 'voice-convert', 'separate']);

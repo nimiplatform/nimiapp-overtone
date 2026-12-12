@@ -5,6 +5,7 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  InlineAlert,
   NimiText,
   NimiToaster,
   Popover,
@@ -115,7 +116,7 @@ function WorkspaceInner() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [clearCompare, hasCompare, projectAction, startProject, state.project, persistence.status, persistence.maintenance.busy, scope]);
 
-  if (state.readiness.runtimeStatus === 'unavailable') {
+  if (!state.project && state.readiness.runtimeStatus === 'unavailable') {
     return (
       <OvertoneScreen>
         <div className="overtone-empty">
@@ -139,6 +140,12 @@ function WorkspaceInner() {
   return (
     <OvertoneScreen onCloseProject={() => setProjectAction('discard')}>
       <main className="overtone-workspace" data-testid="overtone-workspace">
+        {state.readiness.runtimeStatus === 'unavailable' ? <InlineAlert tone="warning">
+          {state.readiness.runtimeErrorMessage || t('Overtone.workspace.runtimeUnavailableFallback')}
+          <Button type="button" tone="secondary" size="sm" onClick={() => setReloadKey(value => value + 1)}>
+            {t('Overtone.workspace.retryRuntimeCheck')}
+          </Button>
+        </InlineAlert> : null}
         <div className="ot-workspace-content">
         <section className="ot-creation" aria-label={t('Overtone.workspace.composeAria')}>
           <div className="ot-creation-scroll">

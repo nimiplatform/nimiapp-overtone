@@ -1,3 +1,4 @@
+import { ModelSetup } from './model-setup.js';
 import { useState } from 'react';
 import { Button, FieldShell, InlineAlert, Popover, PopoverContent, PopoverTrigger, TextareaField, TextField } from '@nimiplatform/kit/ui';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +44,7 @@ export function BriefPanel() {
       </div>
     </div>
     {creative.idea.trim() && readiness.runtimeStatus === 'ready' && !readiness.textCapabilityAvailable ?
-      <p role="status">{t('Overtone.setup.text')}</p> : null}
+      <ModelSetup slotId="text" /> : null}
     {creative.error ? <InlineAlert tone="warning">{creative.error}</InlineAlert> : null}
     {creative.exploring ? <div className="ot-waiting" role="status" tabIndex={-1}><span className="ot-pulse" /><span>{t('Overtone.studio.exploringHint')}</span><Button tone="ghost" size="sm" onClick={creative.cancelExploration}>{t('Overtone.playground.stopExploring')}</Button></div> : null}
   </section>;

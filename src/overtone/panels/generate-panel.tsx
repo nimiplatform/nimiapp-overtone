@@ -1,3 +1,4 @@
+import { ModelSetup, ScoreModelHint } from './model-setup.js';
 import { scrollIntoView } from '../motion.js';
 import { useEffect, useRef, useState } from 'react';
 import { ScenarioJobStatus, ScenarioType, type ScenarioJob } from '@nimiplatform/sdk/runtime/generated';
@@ -163,7 +164,7 @@ export function GeneratePanel() {
   if (song) return <section className="overtone-generate ot-song-generate" data-testid="overtone-music-generation">
     <div className="ot-generation-draft"><p className="overtone-generate__target">{generating ? t('Overtone.song.renderingTarget', { title: submittedTitle }) : t('Overtone.song.generationTarget', { title: song.title })}</p>
       {!(song.sections.length ? readiness.musicCapabilityAvailable : readiness.textCapabilityAvailable) ?
-        <NimiText role="helper">{t(song.sections.length ? 'Overtone.setup.music' : 'Overtone.setup.text')}</NimiText> : null}
+        <ModelSetup slotId={song.sections.length ? 'music' : 'text'} /> : null}
       {generating || song.sections.length ? <NimiText role="helper">{t(generating ? 'Overtone.song.renderingHint' : !songValid ? 'Overtone.song.incompleteDraft' : 'Overtone.song.durationHint')}</NimiText> : null}
       {notice ? <p className="ot-song-result-notice" role="status">{notice}</p> : null}
       {errorMessage ? <InlineAlert tone="warning">{errorMessage}{errorDetail ? <details><summary>{t('Overtone.playground.errorDetails')}</summary>{errorDetail}</details> : null}</InlineAlert> : null}
@@ -182,9 +183,9 @@ export function GeneratePanel() {
       {inputScore ? <p className="overtone-generate__target">{t('Overtone.score.generationTarget', { title: `${project!.scores.indexOf(inputScore) + 1}. ${inputScore.title}`, seconds: project?.scoreBudgetSeconds ?? 20 })}</p>
         : nextApply ? <p className="overtone-generate__target">{t('Overtone.studio.applyTarget', { title: focusedTitle })}</p>
         : brief ? <p className="overtone-generate__target">{t('Overtone.playground.generationTarget', { title: generating ? submittedTitle : brief.title || t('Overtone.playground.ownDirection') })}</p> : null}
-      {scoreHint ? <NimiText role="helper">{t(scoreHint)}</NimiText>
+      {scoreHint ? <ScoreModelHint hint={scoreHint} />
         : !nextApply && brief?.description.trim() && !readiness.musicCapabilityAvailable ?
-        <NimiText role="helper">{t('Overtone.setup.music')}</NimiText> : nextExplore ? <div className="ot-generation-note"><NimiText role="helper">{t('Overtone.studio.unappliedShort')}</NimiText>
+        <ModelSetup slotId="music" /> : nextExplore ? <div className="ot-generation-note"><NimiText role="helper">{t('Overtone.studio.unappliedShort')}</NimiText>
         <Button tone="ghost" size="sm" onClick={creative.restoreAppliedIdea}>{t('Overtone.playground.keepDirection')}</Button></div>
         : !nextApply && !canGenerate && !generating && (!brief?.description.trim() || !lyrics || readiness.musicCapabilityAvailable)
           ? <NimiText role="helper">{t(!brief?.description.trim() ? 'Overtone.playground.needDirection' : !lyrics ? 'Overtone.playground.needLyrics' : 'Overtone.playground.invalidInput')}</NimiText> : null}

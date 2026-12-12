@@ -1,3 +1,4 @@
+import { ModelSetup } from './model-setup.js';
 import { scrollIntoView } from '../motion.js';
 import { useEffect, useRef, useState } from 'react';
 import { Button, FieldShell, InlineAlert, NimiText, SelectField, TextField } from '@nimiplatform/kit/ui';
@@ -105,7 +106,7 @@ export function TranscriptionPanel() {
     <div className="ot-score-content">
       <p>{t('Overtone.transcription.intro')}</p>
       <NimiText role="body">{source ? t('Overtone.transcription.source', { title: source.title }) : t('Overtone.transcription.selectRecording')}</NimiText>
-      {!available ? <InlineAlert tone="info">{t('Overtone.transcription.configure')}</InlineAlert> : null}
+      {!available ? <ModelSetup slotId="transcribe" /> : null}
       {available && profile ? <>
         <FieldShell label={t('Overtone.transcription.part')}>
           <SelectField value={selectedPart} disabled={busy || otherBusy} options={profile.transcriptionParts.map(value => ({ value, label: t(`Overtone.transcription.parts.${value}`) }))}

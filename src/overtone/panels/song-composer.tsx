@@ -1,3 +1,4 @@
+import { ModelSetup } from './model-setup.js';
 import { useState } from 'react';
 import { Button, FieldShell, InlineAlert, SegmentedControl, TextareaField, TextField } from '@nimiplatform/kit/ui';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +46,7 @@ export function SongComposer() {
     {sections.length ? <>
       <div className="ot-song-score-heading"><h2>{t(creative.songCandidate ? 'Overtone.song.candidate' : 'Overtone.song.structure')}</h2>
         <Button tone="ghost" size="sm" disabled={readOnly || !readiness.textCapabilityAvailable} onClick={() => void creative.arrangeSong()}>{t('Overtone.song.rearrange')}</Button></div>
-      {!readiness.textCapabilityAvailable ? <p role="status">{t('Overtone.setup.text')}</p> : null}
+      {!readiness.textCapabilityAvailable ? <ModelSetup slotId="text" /> : null}
       <div className="ot-song-score" role="group" aria-label={t('Overtone.song.sections')}>
         {sections.map((entry, entryIndex) => <Button key={entryIndex} tone="ghost" className="ot-song-section" aria-pressed={index === entryIndex}
           data-selected={index === entryIndex} onClick={() => setSelectedSection(entryIndex)}><span>{String(entryIndex + 1).padStart(2, '0')}</span><strong>{sectionName(entryIndex)}</strong></Button>)}

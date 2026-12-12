@@ -10,7 +10,7 @@ Overtone keeps a lyric notebook, arrangement, score and multiple takes in the sa
 
 ## Model choices and recovery
 
-Writing by hand needs no model. Use the Nimi button on the side to select writing, music generation, transcription, voice conversion or separation independently. An unavailable audio tool leaves other tasks accessible.
+Writing by hand needs no model. Open Nimi Center with the Nimi button on the side to select models for writing, music generation, transcription, voice conversion and separation independently. When a tool needs a model, its button opens the corresponding choice in Nimi Center. Changing models keeps the current draft open. An unavailable audio tool leaves other tasks accessible.
 
 The project retains job references for recovery. Check the existing task before submitting another generation. Audio uploads use the streaming API. Notation in `text/vnd.abc` and references to stored assets use the typed artifact API. Cloud services receive the inputs for the operation you select.
 

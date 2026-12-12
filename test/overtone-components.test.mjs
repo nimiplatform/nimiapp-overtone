@@ -4,14 +4,13 @@ import { JSDOM } from 'jsdom';
 import { loadSource } from './load-source.mjs';
 import { attachProjectAssets, storedProject as inspectStoredProject } from './project-storage-fixture.mjs';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 // Real React/Kit components, with isolated storage and an audio sink that records
 // playback commands. These tests do not claim Runtime, decoding or speaker success.
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://component-test.invalid/' });
-for (const name of ['window', 'document', 'Element', 'HTMLElement', 'HTMLCanvasElement', 'HTMLInputElement', 'Node', 'NodeFilter', 'CustomEvent', 'MutationObserver', 'localStorage', 'getComputedStyle']) globalThis[name] = dom.window[name];
+for (const name of ['window', 'document', 'Element', 'HTMLElement', 'HTMLCanvasElement', 'HTMLInputElement', 'HTMLFormElement', 'HTMLSelectElement', 'HTMLTextAreaElement', 'Node', 'NodeFilter', 'DocumentFragment', 'Event', 'CustomEvent', 'MutationObserver', 'localStorage', 'getComputedStyle']) globalThis[name] = dom.window[name];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 globalThis.requestAnimationFrame = () => 1;
@@ -31,6 +30,7 @@ globalThis.Audio = class extends dom.window.EventTarget {
 };
 const openMedia = async path => ({ url: 'https://component-test.invalid/' + path, revoke: async () => {} });
 await i18next.use(initReactI18next).init({ lng: 'en', fallbackLng: 'en', resources: { en: { translation: {} } } });
+const { createRoot } = await import('react-dom/client');
 const { ComponentHarness } = await loadSource('./fixtures/overtone-components.tsx');
 let root, observed, writeFailure = false;
 const documents = new Map();
@@ -83,7 +83,6 @@ test('manual sound notes remain editable without a text or music model', async (
   assert.equal(document.querySelector('#overtone-brief-description').value, 'Sparse piano, in three');
   assert.equal(document.querySelector('.ot-generate-button').disabled, true);
 });
-test.after(() => dom.window.close());
 
 test('switching cached takes starts and loops B over its visible default range, not A trim', async () => {
   await startProject();
@@ -629,3 +628,94 @@ test('reconnecting storage retains unsaved writing and waits for an explicit sav
   await act(async () => { observed.persistence.retry(); await observed.persistence.flush(); });
   assert.equal(saved(projectId).lyrics.text, 'Keep this unsaved verse');
 });
+
+test('model actions open the corresponding Nimi Center slot without changing the draft', async () => {
+  const { ModelSetup } = await loadSource('../src/overtone/panels/model-setup.tsx');
+  const shell = document.createElement('nimi-shell');
+  const opened = [];
+  shell.openCenter = target => opened.push(target);
+  document.body.prepend(shell);
+  const controls = document.createElement('div');
+  document.body.append(controls);
+  const actions = createRoot(controls);
+  try {
+    await startProject('Original idea');
+    const draft = observed.state.project;
+    const slots = ['text', 'music', 'transcribe', 'voice-convert', 'separate'];
+    await act(async () => actions.render(slots.map(slotId => React.createElement(ModelSetup, { key: slotId, slotId }))));
+    await act(async () => controls.querySelectorAll('button').forEach(button => button.click()));
+    assert.deepEqual(opened, slots.map(slotId => ({ section: 'models', slotId })));
+    assert.equal(observed.state.project, draft);
+  } finally {
+    await act(async () => actions.unmount());
+    controls.remove();
+    shell.remove();
+  }
+});
+
+test('a slot refresh and same-view Web reconnect preserve ABC source edits without replaying an upload', async () => {
+  await unmount();
+  const { App } = await loadSource('../src/shell/App.tsx', {
+    loader: { '.css': 'empty' }, packages: 'bundle',
+    external: ['react', 'react-dom', 'react-i18next', 'i18next', '@nimiplatform/*', 'abcjs'],
+  });
+  const { NimiThemeProvider, TooltipProvider } = await import('@nimiplatform/kit/ui');
+  const shell = document.createElement('nimi-shell');
+  shell.ready = true;
+  const opened = [], slots = [];
+  shell.openCenter = target => opened.push(target);
+  document.body.prepend(shell);
+  const controller = new AbortController();
+  const client = { storage, aiConfig: { async get({ slotId }) {
+    slots.push(slotId);
+    return { effectiveSelections: [] };
+  } } };
+  const identity = { status: 'signed-in', viewKey: 'account-a' };
+  const initial = { client, signal: controller.signal, viewKey: 'first' };
+  const setScope = scope => {
+    shell.snapshot = { identity, runtime: scope ? { status: 'connected', scope } : { status: 'recovering' },
+      webView: { viewKey: 'admitted', scope } };
+    shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: shell.snapshot } }));
+  };
+  setScope(initial);
+  root = createRoot(document.getElementById('root'));
+  try {
+    await act(async () => root.render(React.createElement(NimiThemeProvider, null,
+      React.createElement(TooltipProvider, null, React.createElement(App, { host: { kind: 'web' } })))));
+    const panel = document.getElementById('ot-score-panel');
+    assert.ok(panel);
+    await act(async () => {
+      panel.open = true;
+      panel.dispatchEvent(new dom.window.Event('toggle'));
+    });
+    const picker = panel.querySelector('input[type=file]');
+    const abc = 'X:1\nT:Draft\nM:4/4\nL:1/4\nK:C\nC D E F|\n';
+    Object.defineProperty(picker, 'files', { value: [new File([abc], 'draft.abc')] });
+    await act(async () => picker.dispatchEvent(new dom.window.Event('change', { bubbles: true })));
+    const code = panel.querySelector('.ot-score-code');
+    assert.ok(code, panel.textContent);
+    const edit = abc.replace('C D E F', 'C D E G');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(code, edit);
+      code.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    const count = storage.assetRecords.size;
+    slots.length = 0;
+    const choose = [...panel.querySelectorAll('button')].find(button => button.textContent === 'Choose a music model');
+    await act(async () => choose.click());
+    assert.deepEqual(opened, [{ section: 'models', slotId: 'music' }]);
+    await act(async () => shell.dispatchEvent(new CustomEvent('nimi:slot-change', { detail: { slotId: 'music' } })));
+    assert.ok(slots.includes('music'));
+    assert.equal(panel.querySelector('.ot-score-code').value, edit);
+    await act(async () => { controller.abort(); setScope(null); });
+    assert.ok(document.querySelector('.ot-session-content[inert]'));
+    assert.equal(document.querySelector('.ot-session-disconnected'), null);
+    await act(async () => setScope({ client, signal: new AbortController().signal, viewKey: 'second' }));
+    assert.equal(document.querySelector('.ot-score-code').value, edit);
+    assert.equal(storage.assetRecords.size, count);
+  } finally {
+    shell.remove();
+  }
+});
+
+test.after(() => dom.window.close());

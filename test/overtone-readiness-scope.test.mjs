@@ -132,3 +132,26 @@ test('active-scope failures remain visible and explicit retry can refresh them',
   assert.equal(calls, DECLARED_SLOTS.length * 2);
   assert.equal(snapshots[1].runtimeStatus, 'ready');
 });
+
+test('mobile retains edits only on a verified return to the same account, PC and source', async () => {
+  const { workspaceView } = await loadSource('../src/shell/auth/workspace-view.ts');
+  const identity = { status: 'signed-in', viewKey: 'account-a' };
+  const connected = (bindingId, sourceRevision, connection) => ({
+    identity, runtime: { status: 'connected', scope: {
+      viewKey: connection, client: { primary: { bindingId }, sourceRevision },
+    } },
+  });
+  const original = workspaceView('mobile', connected('desk-a', 8, 'connection-1'));
+  const parked = workspaceView('mobile', { identity, runtime: { status: 'disconnected' } }, original);
+  assert.equal(parked.viewKey, original.viewKey);
+  const next = connected('desk-a', 8, 'connection-2');
+  const resumed = workspaceView('mobile', next, parked);
+  assert.equal(resumed.viewKey, original.viewKey);
+  assert.equal(resumed.scope, next.runtime.scope);
+  for (const changed of [connected('desk-b', 8, 'connection-3'), connected('desk-a', 9, 'connection-4'),
+    connected(undefined, undefined, 'connection-5'), { ...next, identity: { ...identity, viewKey: 'account-b' } }]) {
+    assert.notEqual(workspaceView('mobile', changed, parked).viewKey, original.viewKey);
+  }
+  assert.equal(workspaceView('mobile', { ...next, pendingRevocation: true }, parked), undefined);
+  assert.equal(workspaceView('mobile', { ...next, identity: { status: 'signed-out' } }, parked), undefined);
+});
