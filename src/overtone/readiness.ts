@@ -3,7 +3,7 @@
 
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk';
 import type { NimiAIConfigEffectiveSelection, NimiCapabilityProfile } from '@nimiplatform/sdk/ai';
-import type { ReadinessSnapshot } from './types.js';
+import type { ReadinessSnapshot, ScoreDocument } from './types.js';
 
 export const OVERTONE_AI_SLOTS = {
   text: 'text',
@@ -25,6 +25,26 @@ export function effectiveCapabilityProfile(
   if (resource?.oneofKind === 'cloud') return resource.cloud.target.capabilityProfile;
   if (resource?.oneofKind === 'external') return resource.external.target.capabilityProfile;
   return undefined;
+}
+
+export function scoreGenerationHint(readiness: ReadinessSnapshot, score: ScoreDocument) {
+  if (readiness.runtimeStatus === 'checking') return 'Overtone.host.checking';
+  if (readiness.runtimeStatus === 'unavailable') return 'Overtone.host.unavailable';
+  if (!readiness.musicCapabilityAvailable) return 'Overtone.setup.music';
+
+  const capability = readiness.musicCapabilityProfile;
+  const profile = capability?.detail?.oneofKind === 'music' ? capability.detail.music : undefined;
+  if (!profile || (profile.scoreMode !== 'optional' && profile.scoreMode !== 'required')) {
+    return 'Overtone.score.configurationNeeded';
+  }
+  if (!profile.scoreFormats.includes(score.format)) {
+    if (score.format === 'midi' && profile.scoreFormats.includes('abc')) return 'Overtone.score.convertToAbc';
+    if (score.format === 'abc' && profile.scoreFormats.includes('midi')) return 'Overtone.score.convertToMidi';
+    return 'Overtone.score.configurationNeeded';
+  }
+  const role = capability?.inputRoles.find(item => item.role === 'score' && item.mediaKind === 'score');
+  const maxBytes = profile.maxScoreBytes ?? role?.maxItemBytes ?? 1024 * 1024;
+  return score.asset.sizeBytes > maxBytes ? 'Overtone.score.modelSizeLimit' : null;
 }
 
 export async function probeReadiness(client: NimiAppRuntimeClient, signal: AbortSignal): Promise<ReadinessSnapshot> {

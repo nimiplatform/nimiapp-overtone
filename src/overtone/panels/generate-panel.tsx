@@ -7,6 +7,7 @@ import { useOvertoneSession } from '../../shell/auth/app-session.js';
 import { createMusicJobSignals, createMusicVersion, generateRuntimeMusic } from '../runtime-workflow.js';
 import { useOvertonePersistence, useOvertoneActions, useOvertoneState, useAudioCache } from '../store.js';
 import { makeId, scoreSourceTakeId, type GenerationJob, type RecoverableMusicResult } from '../types.js';
+import { scoreGenerationHint } from '../readiness.js';
 import { buildMusicPrompt, MAX_MUSIC_DURATION_SECONDS, musicInputValid } from '../exploration.js';
 import { useExploration, useMusicIntent } from '../exploration-context.js';
 import { OvertoneIcon } from './icons.js';
@@ -49,12 +50,10 @@ export function GeneratePanel() {
   const inputScore = song ? undefined : project?.scores.find(score => score.scoreId === project.generationScoreId);
   const prompt = songInput?.prompt ?? (brief ? buildMusicPrompt(brief, styleTags, intent.energy, intent.surprise) : inputScore ? 'Create a new arrangement from the supplied musical score.' : '');
   const musicProfile = readiness.musicCapabilityProfile?.detail?.oneofKind === 'music' ? readiness.musicCapabilityProfile.detail.music : undefined;
-  const scoreSupported = Boolean(musicProfile && (musicProfile.scoreMode === 'optional' || musicProfile.scoreMode === 'required'));
-  const profile = inputScore ? (scoreSupported ? musicProfile : undefined) : (musicProfile && musicProfile.scoreMode !== 'required' ? musicProfile : undefined);
+  const scoreHint = inputScore ? scoreGenerationHint(readiness, inputScore) : null;
+  const profile = (inputScore ? !scoreHint : musicProfile?.scoreMode !== 'required') ? musicProfile : undefined;
   const maxDurationSeconds = profile?.maxDurationSeconds ?? MAX_MUSIC_DURATION_SECONDS;
   const defaultDurationSeconds = profile?.defaultDurationSeconds;
-  const scoreRole = readiness.musicCapabilityProfile?.inputRoles.find(role => role.role === 'score' && role.mediaKind === 'score');
-  const maxScoreBytes = profile?.maxScoreBytes ?? scoreRole?.maxItemBytes ?? 1024 * 1024;
   const durationSeconds = inputScore ? project?.scoreBudgetSeconds ?? 20 : song?.durationSeconds ?? sketchBudget ?? defaultDurationSeconds;
   const budgetValid = !!profile && (durationSeconds === undefined
     || (Number.isInteger(durationSeconds) && durationSeconds > 0 && durationSeconds <= maxDurationSeconds));
@@ -62,7 +61,6 @@ export function GeneratePanel() {
   const seedValid = seed === undefined || (profile?.supportsSeed && Number.isSafeInteger(seed) && seed >= 0 && seed <= 4294967295);
   const hasRecoverable = project?.recoverableResults?.some(result => result.promptSnapshot === prompt && result.lyricsSnapshot === lyrics) ?? false;
   const canGenerate = Boolean(!persistence.maintenance.busy && persistence.operationCount === 0 && seedValid && budgetValid && profile && musicInputValid(prompt, lyrics, profile) && readiness.musicCapabilityAvailable
-    && (!inputScore || (profile.scoreFormats.includes(inputScore.format) && inputScore.asset.sizeBytes <= maxScoreBytes))
     && (song ? songValid && !creative.songCandidate && !creative.arranging : inputScore || !creative.ideaDirty));
   const nextExplore = !inputScore && !generating && creative.ideaDirty && !creative.proposalsCurrent;
   const nextApply = !inputScore && !generating && creative.proposalsCurrent && creative.chosen !== creative.focusedDirection;
@@ -184,8 +182,9 @@ export function GeneratePanel() {
       {inputScore ? <p className="overtone-generate__target">{t('Overtone.score.generationTarget', { title: `${project!.scores.indexOf(inputScore) + 1}. ${inputScore.title}`, seconds: project?.scoreBudgetSeconds ?? 20 })}</p>
         : nextApply ? <p className="overtone-generate__target">{t('Overtone.studio.applyTarget', { title: focusedTitle })}</p>
         : brief ? <p className="overtone-generate__target">{t('Overtone.playground.generationTarget', { title: generating ? submittedTitle : brief.title || t('Overtone.playground.ownDirection') })}</p> : null}
-      {!nextApply && (inputScore || brief?.description.trim()) && !readiness.musicCapabilityAvailable ?
-        <NimiText role="helper">{t('Overtone.setup.music')}</NimiText> : inputScore && !profile ? <NimiText role="helper">{t('Overtone.score.configurationNeeded')}</NimiText> : nextExplore ? <div className="ot-generation-note"><NimiText role="helper">{t('Overtone.studio.unappliedShort')}</NimiText>
+      {scoreHint ? <NimiText role="helper">{t(scoreHint)}</NimiText>
+        : !nextApply && brief?.description.trim() && !readiness.musicCapabilityAvailable ?
+        <NimiText role="helper">{t('Overtone.setup.music')}</NimiText> : nextExplore ? <div className="ot-generation-note"><NimiText role="helper">{t('Overtone.studio.unappliedShort')}</NimiText>
         <Button tone="ghost" size="sm" onClick={creative.restoreAppliedIdea}>{t('Overtone.playground.keepDirection')}</Button></div>
         : !nextApply && !canGenerate && !generating && (!brief?.description.trim() || !lyrics || readiness.musicCapabilityAvailable)
           ? <NimiText role="helper">{t(!brief?.description.trim() ? 'Overtone.playground.needDirection' : !lyrics ? 'Overtone.playground.needLyrics' : 'Overtone.playground.invalidInput')}</NimiText> : null}

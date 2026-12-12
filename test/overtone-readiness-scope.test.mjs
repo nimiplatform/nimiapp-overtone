@@ -10,7 +10,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { useReadiness } = await loadSource('../src/overtone/use-readiness.ts');
-const { probeReadiness } = await loadSource('../src/overtone/readiness.ts');
+const { probeReadiness, scoreGenerationHint } = await loadSource('../src/overtone/readiness.ts');
 function Readiness({ client, signal, publish, reloadKey = 0 }) {
   useReadiness(client, signal, publish, reloadKey);
   return null;
@@ -50,6 +50,26 @@ test('probeReadiness queries all five declared non-main slots via aiConfig.get({
   assert.equal(snapshot.musicTranscriptionAvailable, true);
   assert.equal(snapshot.voiceConvertAvailable, true);
   assert.equal(snapshot.audioSeparateAvailable, true);
+});
+
+test('score guidance follows music readiness, accepted formats and size limits', () => {
+  const abc = { format: 'abc', asset: { sizeBytes: 512 } };
+  const midi = { ...abc, format: 'midi' };
+  const music = { scoreMode: 'optional', scoreFormats: ['abc'] };
+  const readiness = {
+    runtimeStatus: 'ready', musicCapabilityAvailable: false,
+    musicCapabilityProfile: { detail: { oneofKind: 'music', music }, inputRoles: [] },
+  };
+  assert.equal(scoreGenerationHint(readiness, abc), 'Overtone.setup.music');
+  readiness.musicCapabilityAvailable = true;
+  assert.equal(scoreGenerationHint(readiness, abc), null);
+  assert.equal(scoreGenerationHint(readiness, midi), 'Overtone.score.convertToAbc');
+  music.scoreFormats = ['midi'];
+  assert.equal(scoreGenerationHint(readiness, abc), 'Overtone.score.convertToMidi');
+  music.maxScoreBytes = 511;
+  assert.equal(scoreGenerationHint(readiness, midi), 'Overtone.score.modelSizeLimit');
+  music.scoreMode = 'unsupported';
+  assert.equal(scoreGenerationHint(readiness, midi), 'Overtone.score.configurationNeeded');
 });
 
 test('a failed optional tool leaves composition available and can be checked again', async () => {

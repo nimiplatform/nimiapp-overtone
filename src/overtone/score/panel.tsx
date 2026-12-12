@@ -5,6 +5,7 @@ import { Button, FieldShell, InlineAlert, SelectField, TextareaField } from '@ni
 import { useTranslation } from 'react-i18next';
 import { useOvertoneSession } from '../../shell/auth/app-session.js';
 import { useOvertoneActions, useOvertoneState, useOvertonePersistence } from '../store.js';
+import { scoreGenerationHint } from '../readiness.js';
 import { readOwnedAsset } from '../runtime-workflow.js';
 import { MAX_MUSIC_DURATION_SECONDS } from '../exploration.js';
 import { makeId, type ScoreDocument } from '../types.js';
@@ -41,8 +42,8 @@ export function ScorePanel() {
   const selected = project?.scores.find(score => score.scoreId === project.selectedScoreId);
   const generationBusy = Object.keys(activeJobs).length > 0 || persistence.operationCount > 0 || persistence.maintenance.busy;
   const musicProfile = readiness.musicCapabilityProfile?.detail?.oneofKind === 'music' ? readiness.musicCapabilityProfile.detail.music : undefined;
-  const profile = musicProfile && (musicProfile.scoreMode === 'optional' || musicProfile.scoreMode === 'required') ? musicProfile : undefined;
-  const maxDurationSeconds = profile?.maxDurationSeconds ?? MAX_MUSIC_DURATION_SECONDS;
+  const scoreHint = selected ? scoreGenerationHint(readiness, selected) : null;
+  const maxDurationSeconds = musicProfile?.maxDurationSeconds ?? MAX_MUSIC_DURATION_SECONDS;
   useEffect(() => {
     const controller = new AbortController();
     setSource(''); setMidi(null); setDraft(null); setConversion(null); setError('');
@@ -127,11 +128,11 @@ export function ScorePanel() {
       </InlineAlert> : null}
       {selected && !loading ? <>
         <div className="overtone-row"><Button tone="primary" active={project?.generationScoreId === selected.scoreId} aria-pressed={project?.generationScoreId === selected.scoreId}
-          disabled={busy || generationBusy || !profile?.scoreFormats.includes(selected.format)} onClick={() => useScoreForGeneration(selected.scoreId)}>{t(project?.generationScoreId === selected.scoreId ? 'Overtone.score.usingScore' : 'Overtone.score.useScore')}</Button>
+          disabled={busy || generationBusy || !!scoreHint} onClick={() => useScoreForGeneration(selected.scoreId)}>{t(project?.generationScoreId === selected.scoreId ? 'Overtone.score.usingScore' : 'Overtone.score.useScore')}</Button>
           {project?.generationScoreId ? <Button tone="ghost" onClick={() => useScoreForGeneration(null)}>{t('Overtone.score.clearCondition')}</Button> : null}
           <Button tone="ghost" onClick={() => void host.deliver(scope, selected.asset.relativePath, selected.asset.relativePath.split('/').at(-1)!).catch(cause => setError(String(cause)))}>{host.kind === 'mobile' ? t('Overtone.score.share') : host.kind === 'web' ? t('Overtone.score.download') : t('Overtone.score.reveal')}</Button>
         </div>
-        {!profile?.scoreFormats.includes(selected.format) ? <p>{t('Overtone.score.configurationNeeded')}</p> : <FieldShell label={t('Overtone.score.budget')}>
+        {scoreHint ? <p>{t(scoreHint)}</p> : <FieldShell label={t('Overtone.score.budget')}>
           <SelectField value={String(project?.scoreBudgetSeconds ?? 20)} disabled={generationBusy}
             options={[20, 60, 120, 180].filter(seconds => seconds <= maxDurationSeconds).map(seconds => ({ value: String(seconds), label: t('Overtone.score.seconds', { count: seconds }) }))}
             onChange={event => setScoreBudget(Number(event.currentTarget.value))} />
