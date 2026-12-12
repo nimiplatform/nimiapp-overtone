@@ -1,6 +1,6 @@
 # Nimi Overtone User Guide
 
-Start from a mood, a scene, or a few lines of lyrics to explore distinct musical directions, arrange full multi-section songs, edit ABC/MIDI scores, and audition non-destructive takes.
+Write a few lines of lyrics or import a recording. Arrange sections, edit an ABC or MIDI score and switch between takes to hear which version works best.
 
 ## Connection, Platforms & Account
 
