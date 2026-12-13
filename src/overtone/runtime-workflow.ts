@@ -53,6 +53,9 @@ export function textFailureMessage(cause: unknown, t: (key: string) => string): 
   if ((cause as Error)?.name === 'TimeoutError') return t('Overtone.text.timeout');
   if ((cause as Error)?.message === 'OVERTONE_TEXT_INCOMPLETE') return t('Overtone.text.incomplete');
   const error = cause as { reasonCode?: string; actionHint?: string; message?: string };
+  if (error.actionHint === 'confirm_outcome_and_charges_before_new_request' || error.reasonCode === 'ai-provider-timeout') {
+    return t('Overtone.text.outcomeUnknown');
+  }
   return [error.reasonCode, error.message !== error.reasonCode ? error.message : '', error.actionHint].filter(Boolean).join(' · ') || String(cause);
 }
 type MusicClient = Pick<NimiAppRuntimeClient, 'ai' | 'storage'>;

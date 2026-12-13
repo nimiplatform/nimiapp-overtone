@@ -313,7 +313,7 @@ export const overtoneI18nResources = {
           "ownDirection": "Your own direction",
           "keepDirection": "Keep the current direction",
           "waveformOnListen": "Listen to load",
-          "musicRejected": "The music engine couldn't accept this input, but your draft is kept. Check your lyrics or choose a different music model in Nimi Center.",
+          "musicRejected": "The music engine couldn't accept this input, but your draft is kept. Try leaving the duration blank, check the lyrics or choose another model in Nimi Center.",
           "errorDetails": "Technical details",
           "energy": "Energy",
           "energyLow": "Weightless",
@@ -544,6 +544,7 @@ export const overtoneI18nResources = {
           "cancel": "Stop writing",
           "canceled": "Stop requested. Your draft is kept.",
           "timeout": "Writing timed out and a stop request was sent. Your draft is safe—try again whenever you're ready.",
+          "outcomeUnknown": "Your draft is safe. The provider did not confirm the result. Check its request history and charges before sending another request.",
           "incomplete": "Writing stopped before a complete response arrived. Your draft is kept—please try again."
         },
         "storage": {
@@ -880,7 +881,7 @@ export const overtoneI18nResources = {
           "ownDirection": "你的自由创作",
           "keepDirection": "沿用当前方向",
           "waveformOnListen": "点击试听后载入",
-          "musicRejected": "当前音乐引擎无法接受这组创作输入。草稿已保留。请检查歌词，或在 Nimi Center 更换音乐模型。",
+          "musicRejected": "当前音乐引擎无法接受这组创作输入。草稿已保留。可尝试留空时长、检查歌词，或在 Nimi Center 更换音乐模型。",
           "errorDetails": "查看错误详情",
           "energy": "能量",
           "energyLow": "轻得失重",
@@ -1111,6 +1112,7 @@ export const overtoneI18nResources = {
           "cancel": "停止创作",
           "canceled": "已请求停止创作，草稿已保留。",
           "timeout": "文本生成超时，已请求停止。现有草稿已保留，可稍后重试。",
+          "outcomeUnknown": "草稿已保留，服务商尚未确认生成结果。再次提交前，请先核对服务商的调用记录和费用。",
           "incomplete": "文字创作提前结束，没有返回完整内容。草稿已保留，请重试。"
         },
         "storage": {

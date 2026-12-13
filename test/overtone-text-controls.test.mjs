@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSource } from './load-source.mjs';
-const { generateRuntimeText } = await loadSource('../src/overtone/runtime-workflow.ts');
+const { generateRuntimeText, textFailureMessage } = await loadSource('../src/overtone/runtime-workflow.ts');
 
 async function capture(extra = {}) {
   let submitted;
@@ -26,4 +26,18 @@ test('explicit zero temperature and token limits survive the writing adapter unc
   assert.deepEqual(submitted.selection, { slotId: 'text' });
   assert.equal(submitted.temperature, 0);
   assert.equal(submitted.maxTokens, 1024);
+});
+
+test('an unconfirmed provider result asks the writer to check charges before a new request', async () => {
+  const client = { ai: { text: { async streamTurn() {
+    return { async *[Symbol.asyncIterator]() {
+      yield { type: 'delta', text: 'Unfinished lyrics' };
+      yield { type: 'failed', reasonCode: 'ai-provider-timeout', actionHint: 'confirm_outcome_and_charges_before_new_request' };
+    }, cancel: async () => {} };
+  } } } };
+  await assert.rejects(generateRuntimeText({ client, input: 'A garden', system: 'Write a verse' }), error => {
+    assert.equal(textFailureMessage(error, key => key), 'Overtone.text.outcomeUnknown');
+    return true;
+  });
+  assert.equal(textFailureMessage(new DOMException('Deadline', 'TimeoutError'), key => key), 'Overtone.text.timeout');
 });
