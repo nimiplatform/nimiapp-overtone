@@ -1,3 +1,8 @@
+## 0.1.11
+
+- Open the model settings for the current music task from the score. Changing a model keeps the piece open.
+- Continue editing when optional tools are unavailable. Import messages now distinguish unsupported sheet formats from missing model setup.
+
 ## 0.1.9 · Storefront presentation, 0.24 RC carrier & hosted Web alignment
 
 - Upgrades to the verified public `@nimiplatform/app-tools@0.16.0-rc.12` baseline alongside `@nimiplatform/sdk@0.24.0-rc.10` and `@nimiplatform/kit@0.24.0-rc.16` with frozen public npm lockfiles and no local tarball overrides.
