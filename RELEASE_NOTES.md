@@ -1,5 +1,6 @@
 ## 0.1.11
 
+- If a writing request times out, Overtone now prompts you to check the result and charges before trying again. It also explains when a music model needs to choose its own duration.
 - Open the model settings for the current music task from the score. Changing a model keeps the piece open.
 - Continue editing when optional tools are unavailable. Import messages now distinguish unsupported sheet formats from missing model setup.
 
