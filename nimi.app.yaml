@@ -11,6 +11,9 @@ locales:
   en:
     display_name: Nimi Overtone
     summary: AI music studio powered by your personal Runtime—explore musical directions on a 2D sound coordinate pad, arrange full songs and lyrics, A/B audition takes, edit ABC/MIDI scores, and run stem separation, transcription, and voice conversion.
+  zh:
+    display_name: Nimi Overtone
+    summary: 以个人 Runtime 为核心的 AI 音乐创作工坊：通过声音坐标探索多方向灵感、编排完整曲目与歌词、A/B 对比试听、编辑 ABC/MIDI 乐谱，并支持分轨、转谱与参考录音换声。
   zh-CN:
     display_name: Nimi Overtone
     summary: 以个人 Runtime 为核心的 AI 音乐创作工坊：通过声音坐标探索多方向灵感、编排完整曲目与歌词、A/B 对比试听、编辑 ABC/MIDI 乐谱，并支持分轨、转谱与参考录音换声。
@@ -65,6 +68,108 @@ local_development:
     command: pnpm run dev:android
 metadata:
   icon: assets/app-icon.png
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: audio-music
+    brand:
+      accent_color: "#3346D3"
+      surface_tone: vivid
+    locales:
+      en:
+        tagline: Explore a sound, shape a chorus and compare two takes at the same beat.
+        highlights:
+          - id: audio-lab
+            title: Start with a feeling
+            description: Describe a scene and move the point between familiar and surprising sounds. Compare three directions before you pick one.
+            showcase_id: audio-lab
+          - id: song-arrangement
+            title: Work one section at a time
+            description: Give a verse and a chorus different instructions. Keep the words and the sound you want for each section together.
+            showcase_id: song-arrangement
+          - id: ab-audition-trim
+            title: Listen at the same spot
+            description: Assign a take to A and another to B. Switch between them as you listen and export a selected range as a new WAV file.
+            showcase_id: ab-audition-trim
+      zh: &storefront-zh
+        tagline: 在声音坐标上找灵感，细调副歌，再切换两版录音听听差别。
+        highlights:
+          - id: audio-lab
+            title: 从一个画面出发
+            description: 写下脑海中的画面，拖动坐标点调节能量和意外感，再从三个方向里挑一个继续。
+            showcase_id: audio-lab
+          - id: song-arrangement
+            title: 逐段打磨
+            description: 给主歌和副歌写不同的演唱与配器提示，让每段歌词都能对上想要的声音。
+            showcase_id: song-arrangement
+          - id: ab-audition-trim
+            title: 在同一处听出差别
+            description: 给 A 和 B 各选一版录音，播放时切换对比。选好片段后，可另存为 WAV 文件。
+            showcase_id: ab-audition-trim
+      zh-CN: *storefront-zh
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule-wide.webp
+        alt:
+          en: A glass sphere rests on the crest of a wave of blue, violet and orange light.
+          zh: 一颗玻璃球停在波峰上，透明波纹从蓝紫色渐变为橙红色。
+      hero_banner:
+        default: assets/storefront/hero-banner.webp
+        alt:
+          en: Ribbons of orange and blue light flow into a large metal audio dial.
+          zh: 蓝色与橙色光带汇聚成一枚金属音量旋钮。
+        focal_point:
+          x: 0.81
+          y: 0.51
+      showcase:
+        - id: audio-lab
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          title:
+            en: A train in the rain
+            zh: 雨夜里的列车
+          caption:
+            en: One scene inspires three directions. Move the point on the blue pad to explore how much energy and surprise you want.
+            zh: 同一个雨夜场景可以走向三种曲风。在蓝色坐标盘上移动光点，试试不同的能量和意外感。
+          alt:
+            en: A blue sound pad sits beside three direction cards and controls for separating vocals from a recording.
+            zh: 蓝色声音坐标盘旁列出三个曲风方向，右侧打开了录音分轨面板。
+          default: assets/storefront/audio-lab-en.webp
+          locales:
+            zh: assets/storefront/audio-lab-zh.webp
+        - id: song-arrangement
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          title:
+            en: Inside the first chorus
+            zh: 打开第一段副歌
+          caption:
+            en: Select a section in the song outline to edit its sound notes and lyrics without losing sight of the surrounding sections.
+            zh: 在编排栏点选一段，单独调整配器说明和歌词，同时对照前后的主歌与过渡段。
+          alt:
+            en: The first chorus is highlighted in a seven-section outline above two text fields and a playback waveform.
+            zh: 七段式编排中高亮第一段副歌，下方显示声音说明、歌词编辑区和播放波形。
+          default: assets/storefront/song-arrangement-en.webp
+          locales:
+            zh: assets/storefront/song-arrangement-zh.webp
+        - id: ab-audition-trim
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          title:
+            en: Keep the part you like
+            zh: 留下喜欢的那一段
+          caption:
+            en: Compare two takes, then listen to the selection from 18 to 62 seconds before exporting a separate clip.
+            zh: 对照两版录音，试听第 18 秒到第 62 秒之间的选段，满意后再单独导出。
+          alt:
+            en: A and B are assigned in the recordings panel. The waveform has start and end fields set to 18 and 62 seconds.
+            zh: 录音列表上方已选定 A、B 两版，波形下方的裁剪起止时间为 18 秒和 62 秒。
+          default: assets/storefront/ab-audition-trim-en.webp
+          locales:
+            zh: assets/storefront/ab-audition-trim-zh.webp
   release_notes: RELEASE_NOTES.md
   author: Nimi Overtone
   homepage_url: https://github.com/nimiplatform/nimiapp-overtone
