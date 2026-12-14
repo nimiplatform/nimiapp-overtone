@@ -5,6 +5,10 @@ on:
     branches: ['**']
     # The same commit is checked on its branch before the release workflows run.
     tags-ignore: ['v*', 'web-v*']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
