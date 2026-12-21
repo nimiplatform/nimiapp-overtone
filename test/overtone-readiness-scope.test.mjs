@@ -154,4 +154,116 @@ test('mobile retains edits only on a verified return to the same account, PC and
   }
   assert.equal(workspaceView('mobile', { ...next, pendingRevocation: true }, parked), undefined);
   assert.equal(workspaceView('mobile', { ...next, identity: { status: 'signed-out' } }, parked), undefined);
+  assert.equal(workspaceView('mobile', { identity, runtime: { status: 'disconnected', reason: 'manual-disconnect' } }, original), undefined);
+  assert.equal(workspaceView('mobile', { identity: { status: 'signed-out' }, runtime: { status: 'disconnected', reason: 'signed-out' } }, original), undefined);
+});
+
+test('web and desktop clear private views on manual disconnect or cross-account switch while keeping transient web drafts', async () => {
+  const { workspaceView } = await loadSource('../src/shell/auth/workspace-view.ts');
+  const accountA = { status: 'signed-in', viewKey: 'identity-1', user: { displayName: 'Alice', accountId: 'acct-a' } };
+  const accountB = { status: 'signed-in', viewKey: 'identity-1', user: { displayName: 'Bob', accountId: 'acct-b' } };
+  const scopeA = { viewKey: 'scope-1', client: {} };
+  const scopeB = { viewKey: 'scope-1', client: {} };
+  const webA = workspaceView('web', {
+    identity: accountA,
+    runtime: { status: 'connected', scope: scopeA },
+    webView: { viewKey: 'admitted', scope: scopeA },
+  });
+  assert.ok(webA);
+  // Transient disconnect with matching webView retains the active draft.
+  const webTransient = workspaceView('web', {
+    identity: accountA,
+    runtime: { status: 'recovering' },
+    webView: { viewKey: 'admitted', scope: null },
+  }, webA);
+  assert.equal(webTransient, webA);
+  // Explicit manual disconnect clears private view even if a stale webView lingers.
+  assert.equal(workspaceView('web', {
+    identity: accountA,
+    runtime: { status: 'disconnected', reason: 'manual-disconnect' },
+    webView: { viewKey: 'admitted', scope: null },
+  }, webA), undefined);
+  // Cross-account switch produces a distinct viewKey even with identical webView/scope viewKeys.
+  const webB = workspaceView('web', {
+    identity: accountB,
+    runtime: { status: 'connected', scope: scopeB },
+    webView: { viewKey: 'admitted', scope: scopeB },
+  }, webA);
+  assert.ok(webB);
+  assert.notEqual(webB.viewKey, webA.viewKey);
+  const deskA = workspaceView('desktop', { identity: accountA, runtime: { status: 'connected', scope: scopeA } });
+  const deskB = workspaceView('desktop', { identity: accountB, runtime: { status: 'connected', scope: scopeB } }, deskA);
+  assert.notEqual(deskB.viewKey, deskA.viewKey);
+});
+
+test('0.27 shell lifecycle clears revoked latch on explicit sign-out while preserving unexpected-loss lock and transient retention', async () => {
+  const { reduceShellSnapshot, reduceShellScopeChange } = await loadSource('../src/shell/auth/workspace-view.ts');
+  let state = { revoked: false, allowRetain: true };
+  // Revocation latches revoked=true and disables retention.
+  state = reduceShellScopeChange(state, { scope: null, viewKey: null, retained: false, reason: 'revoked' });
+  assert.deepEqual(state, { revoked: true, allowRetain: false });
+  // Unexpected sign-out snapshot (without runtime.reason === 'signed-out') preserves the revoked latch.
+  state = reduceShellSnapshot(state, {
+    identity: { status: 'signed-out' },
+    runtime: { status: 'disconnected' },
+    busy: 'none',
+    issue: null,
+    pendingRevocation: false,
+    webView: null,
+  });
+  assert.deepEqual(state, { revoked: true, allowRetain: false });
+  // Transient disconnect while still revoked cannot re-enable retention.
+  state = reduceShellScopeChange(state, { scope: null, viewKey: 'admitted', retained: true, reason: 'transient-disconnect' });
+  assert.deepEqual(state, { revoked: true, allowRetain: false });
+  // Explicit sign-out via nimi:scope-change clears the revoked latch.
+  state = reduceShellScopeChange(state, { scope: null, viewKey: null, retained: false, reason: 'signed-out' });
+  assert.deepEqual(state, { revoked: false, allowRetain: false });
+  // Explicit sign-out via snapshot.runtime.reason === 'signed-out' also clears the revoked latch.
+  const latched = reduceShellSnapshot(state, {
+    identity: { status: 'signed-in', viewKey: 'a' },
+    runtime: { status: 'unavailable' },
+    busy: 'none',
+    issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+    pendingRevocation: false,
+    webView: null,
+  });
+  assert.deepEqual(latched, { revoked: true, allowRetain: false });
+  const clearedBySnapshot = reduceShellSnapshot(latched, {
+    identity: { status: 'signed-out' },
+    runtime: { status: 'disconnected', reason: 'signed-out' },
+    busy: 'none',
+    issue: null,
+    pendingRevocation: false,
+    webView: null,
+  });
+  assert.deepEqual(clearedBySnapshot, { revoked: false, allowRetain: false });
+  // Connected re-enables retention; transient-disconnect keeps it; manual-disconnect/session-changed clear it.
+  const connected = reduceShellScopeChange(clearedBySnapshot, { scope: {}, viewKey: 'v1', retained: false, reason: 'connected' });
+  assert.deepEqual(connected, { revoked: false, allowRetain: true });
+  assert.deepEqual(
+    reduceShellScopeChange(connected, { scope: null, viewKey: 'v1', retained: true, reason: 'transient-disconnect' }),
+    { revoked: false, allowRetain: true },
+  );
+  assert.deepEqual(
+    reduceShellScopeChange(connected, { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' }),
+    { revoked: false, allowRetain: false },
+  );
+  assert.deepEqual(
+    reduceShellScopeChange(connected, { scope: null, viewKey: null, retained: false, reason: 'session-changed' }, undefined, 'web'),
+    { revoked: false, allowRetain: false },
+  );
+  assert.deepEqual(
+    reduceShellScopeChange(connected, { scope: null, viewKey: null, retained: false, reason: 'session-changed' }, undefined, 'desktop'),
+    { revoked: false, allowRetain: false },
+  );
+  // Mobile has no webView, so backgrounding emits `session-changed` with `retained: false`;
+  // allowRetain stays true unless revoked so workspaceView can retain same-identity drafts.
+  assert.deepEqual(
+    reduceShellScopeChange(connected, { scope: null, viewKey: null, retained: false, reason: 'session-changed' }, undefined, 'mobile'),
+    { revoked: false, allowRetain: true },
+  );
+  assert.deepEqual(
+    reduceShellScopeChange({ revoked: true, allowRetain: false }, { scope: null, viewKey: null, retained: false, reason: 'session-changed' }, undefined, 'mobile'),
+    { revoked: true, allowRetain: false },
+  );
 });

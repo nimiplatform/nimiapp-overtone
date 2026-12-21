@@ -5,21 +5,19 @@ import {
   waitForNimiShell,
   type NimiAppSessionSnapshot,
   type NimiShellElement,
+  type NimiShellEvents,
 } from '@nimiplatform/app-shell';
 import { OvertoneSessionProvider, type OvertoneHost } from './auth/app-session.js';
 import { OvertoneProvider } from '../overtone/store.js';
 import { bindProjectStorage } from '../overtone/session-storage.js';
-import { workspaceView } from './auth/workspace-view.js';
+import {
+  isRevocationSnapshot,
+  reduceShellScopeChange,
+  reduceShellSnapshot,
+  workspaceView,
+  type ShellLifecycleState,
+} from './auth/workspace-view.js';
 import { AuthenticatedShell } from './authenticated-shell.js';
-
-const REVOCATION_REASON_CODES = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-]);
 
 const EMPTY_SNAPSHOT: NimiAppSessionSnapshot = Object.freeze({
   identity: { status: 'checking' as const },
@@ -30,15 +28,15 @@ const EMPTY_SNAPSHOT: NimiAppSessionSnapshot = Object.freeze({
   webView: null,
 });
 
-function isRevocationSnapshot(snapshot: NimiAppSessionSnapshot): boolean {
-  return snapshot.pendingRevocation
-    || REVOCATION_REASON_CODES.has(snapshot.issue?.reasonCode ?? '');
-}
+const INITIAL_LIFECYCLE: ShellLifecycleState = Object.freeze({
+  revoked: false,
+  allowRetain: true,
+});
 
-function useShellConnection(): {
+function useShellConnection(hostKind: OvertoneHost['kind']): {
   readonly shell: NimiShellElement | null;
   readonly snapshot: NimiAppSessionSnapshot;
-  readonly revoked: boolean;
+  readonly lifecycle: ShellLifecycleState;
   readonly slotVersion: number;
 } {
   const [shell, setShell] = useState<NimiShellElement | null>(() => {
@@ -49,7 +47,10 @@ function useShellConnection(): {
     const existing = getNimiShell();
     return existing?.ready ? existing.snapshot : EMPTY_SNAPSHOT;
   });
-  const [revoked, setRevoked] = useState(false);
+  const [lifecycle, setLifecycle] = useState<ShellLifecycleState>(() => {
+    const existing = getNimiShell();
+    return existing?.ready ? reduceShellSnapshot(INITIAL_LIFECYCLE, existing.snapshot) : INITIAL_LIFECYCLE;
+  });
   const [slotVersion, setSlotVersion] = useState(0);
 
   useEffect(() => {
@@ -60,15 +61,20 @@ function useShellConnection(): {
     const syncFromTarget = (target: NimiShellElement) => {
       const next = target.snapshot;
       setSnapshot(next);
-      if (isRevocationSnapshot(next)) setRevoked(true);
-      else if (next.runtime.status === 'connected' && next.identity.status === 'signed-in') setRevoked(false);
+      setLifecycle((current) => reduceShellSnapshot(current, next));
     };
     const onStateChange = () => {
       if (!disposed && activeShell) syncFromTarget(activeShell);
     };
+    const onScopeChange = (event: NimiShellEvents['nimi:scope-change']) => {
+      if (disposed) return;
+      const nextSnapshot = activeShell?.snapshot;
+      setLifecycle((current) => reduceShellScopeChange(current, event.detail, nextSnapshot, hostKind));
+      if (nextSnapshot) setSnapshot(nextSnapshot);
+    };
     const onRevoked = () => {
       if (disposed) return;
-      setRevoked(true);
+      setLifecycle({ revoked: true, allowRetain: false });
       if (activeShell) setSnapshot(activeShell.snapshot);
     };
     const onSlotChange = () => {
@@ -83,6 +89,7 @@ function useShellConnection(): {
       syncFromTarget(target);
       target.addEventListener('nimi:ready', onStateChange);
       target.addEventListener('nimi:state-change', onStateChange);
+      target.addEventListener('nimi:scope-change', onScopeChange);
       target.addEventListener('nimi:revoked', onRevoked);
       target.addEventListener('nimi:slot-change', onSlotChange);
     };
@@ -102,16 +109,17 @@ function useShellConnection(): {
       if (activeShell) {
         activeShell.removeEventListener('nimi:ready', onStateChange);
         activeShell.removeEventListener('nimi:state-change', onStateChange);
+        activeShell.removeEventListener('nimi:scope-change', onScopeChange);
         activeShell.removeEventListener('nimi:revoked', onRevoked);
         activeShell.removeEventListener('nimi:slot-change', onSlotChange);
       }
     };
-  }, []);
+  }, [hostKind]);
 
   return {
     shell,
     snapshot,
-    revoked,
+    lifecycle,
     slotVersion,
   };
 }
@@ -119,12 +127,12 @@ function useShellConnection(): {
 // @nimi-authority: rule.overtone.auth.r001
 export function App({ host }: { host: OvertoneHost }) {
   const { t } = useTranslation();
-  const { shell, snapshot, revoked, slotVersion } = useShellConnection();
+  const { shell, snapshot, lifecycle, slotVersion } = useShellConnection(host.kind);
   const connected = snapshot.runtime.status === 'connected';
   const retained = useRef<ReturnType<typeof workspaceView>>(undefined);
-  retained.current = revoked || isRevocationSnapshot(snapshot)
+  retained.current = lifecycle.revoked || isRevocationSnapshot(snapshot)
     ? undefined
-    : workspaceView(host.kind, snapshot, retained.current);
+    : workspaceView(host.kind, snapshot, lifecycle.allowRetain ? retained.current : undefined);
   const { scope, viewKey } = retained.current ?? {};
   const storage = useMemo(() => (scope ? bindProjectStorage(scope) : undefined), [scope]);
 

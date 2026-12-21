@@ -718,4 +718,275 @@ test('a slot refresh and same-view Web reconnect preserve ABC source edits witho
   }
 });
 
+test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears private state on manual disconnect and cross-account switch, and keeps transient drafts', async () => {
+  await unmount();
+  const { App } = await loadSource('../src/shell/App.tsx', {
+    loader: { '.css': 'empty' }, packages: 'bundle',
+    external: ['react', 'react-dom', 'react-i18next', 'i18next', '@nimiplatform/*', 'abcjs'],
+  });
+  const { NimiThemeProvider, TooltipProvider } = await import('@nimiplatform/kit/ui');
+  const shell = document.createElement('nimi-shell');
+  shell.ready = true;
+  document.body.prepend(shell);
+  const makeIsolatedStorage = () => {
+    const docs = new Map();
+    const port = {
+      async readJson(p) {
+        if (!docs.has(p)) throw Object.assign(new Error('absent'), { reasonCode: 'APP_STORAGE_ENTRY_NOT_FOUND' });
+        return { value: structuredClone(docs.get(p)) };
+      },
+      async writeJson(p, value) { docs.set(p, structuredClone(value)); return { value }; },
+      async removeJson(p) { docs.delete(p); return { removed: true }; },
+    };
+    attachProjectAssets(port, docs);
+    return port;
+  };
+  const makeClient = (port) => ({
+    storage: port,
+    aiConfig: { async get() { return { effectiveSelections: [] }; } },
+  });
+  const identityA = { status: 'signed-in', viewKey: 'account-a', user: { displayName: 'Alice', accountId: 'acct-a' } };
+  const identityB = { status: 'signed-in', viewKey: 'account-b', user: { displayName: 'Bob', accountId: 'acct-b' } };
+  const storageA = makeIsolatedStorage();
+  const storageB = makeIsolatedStorage();
+  const clientA = makeClient(storageA);
+  const clientB = makeClient(storageB);
+  const emit = (snapshot, scopeChange) => {
+    shell.snapshot = snapshot;
+    if (scopeChange) {
+      shell.dispatchEvent(new CustomEvent('nimi:scope-change', { detail: scopeChange }));
+    }
+    shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot } }));
+  };
+  const scopeA1 = { client: clientA, signal: new AbortController().signal, viewKey: 'conn-a1' };
+  shell.snapshot = {
+    identity: identityA,
+    runtime: { status: 'connected', scope: scopeA1 },
+    busy: 'none',
+    issue: null,
+    pendingRevocation: false,
+    webView: { viewKey: 'admitted', scope: scopeA1 },
+  };
+  root = createRoot(document.getElementById('root'));
+  try {
+    await act(async () => root.render(React.createElement(NimiThemeProvider, null,
+      React.createElement(TooltipProvider, null, React.createElement(App, { host: { kind: 'web' } })))));
+    const ideaInput = () => document.querySelector('#overtone-idea');
+    assert.ok(ideaInput());
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(ideaInput(), 'Account A private melody');
+      ideaInput().dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    assert.equal(ideaInput().value, 'Account A private melody');
+
+    // 1. Transient disconnect (retained: true) preserves workspace and edits while marking content inert.
+    await act(async () => emit({
+      identity: identityA,
+      runtime: { status: 'recovering' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: { viewKey: 'admitted', scope: null },
+    }, { scope: null, viewKey: 'admitted', retained: true, reason: 'transient-disconnect' }));
+    assert.ok(document.querySelector('.ot-session-content[inert]'));
+    assert.equal(ideaInput().value, 'Account A private melody');
+
+    // 2. Revocation immediately clears private workspace and latches fail-closed.
+    await act(async () => {
+      shell.snapshot = {
+        identity: identityA,
+        runtime: { status: 'unavailable' },
+        busy: 'none',
+        issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+        pendingRevocation: false,
+        webView: null,
+      };
+      shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
+      shell.dispatchEvent(new CustomEvent('nimi:scope-change', { detail: { scope: null, viewKey: null, retained: false, reason: 'revoked' } }));
+      shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: shell.snapshot } }));
+    });
+    assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
+
+    // 3. Explicit sign-out clears the revoked latch and keeps private state cleared.
+    await act(async () => emit({
+      identity: { status: 'signed-out' },
+      runtime: { status: 'disconnected', reason: 'signed-out' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }, { scope: null, viewKey: null, retained: false, reason: 'signed-out' }));
+    assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
+
+    // 4. Subsequent sign-in as Account B mounts a clean workspace (no stale latch, no Account A draft leak).
+    const scopeB1 = { client: clientB, signal: new AbortController().signal, viewKey: 'conn-b1' };
+    await act(async () => emit({
+      identity: identityB,
+      runtime: { status: 'connected', scope: scopeB1 },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: { viewKey: 'admitted', scope: scopeB1 },
+    }, { scope: scopeB1, viewKey: 'admitted', retained: false, reason: 'connected' }));
+    assert.ok(ideaInput());
+    assert.equal(ideaInput().value, '');
+
+    // 5. Explicit manual disconnect (retained: false) unmounts private workspace instead of retaining.
+    await act(async () => emit({
+      identity: identityB,
+      runtime: { status: 'disconnected', reason: 'manual-disconnect' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }, { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' }));
+    assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
+  } finally {
+    shell.remove();
+  }
+});
+
+test('mobile keeps same-identity drafts and offline notice on 0.27 session-changed backgrounding while clearing on manual-disconnect, signed-out, and revoked', async () => {
+  await unmount();
+  const { App } = await loadSource('../src/shell/App.tsx', {
+    loader: { '.css': 'empty' }, packages: 'bundle',
+    external: ['react', 'react-dom', 'react-i18next', 'i18next', '@nimiplatform/*', 'abcjs'],
+  });
+  const { NimiThemeProvider, TooltipProvider } = await import('@nimiplatform/kit/ui');
+  const shell = document.createElement('nimi-shell');
+  shell.ready = true;
+  document.body.prepend(shell);
+  const makeIsolatedStorage = () => {
+    const docs = new Map();
+    const port = {
+      async readJson(p) {
+        if (!docs.has(p)) throw Object.assign(new Error('absent'), { reasonCode: 'APP_STORAGE_ENTRY_NOT_FOUND' });
+        return { value: structuredClone(docs.get(p)) };
+      },
+      async writeJson(p, value) { docs.set(p, structuredClone(value)); return { value }; },
+      async removeJson(p) { docs.delete(p); return { removed: true }; },
+    };
+    attachProjectAssets(port, docs);
+    return port;
+  };
+  const makeMobileClient = (port, bindingId, sourceRevision) => ({
+    storage: port,
+    primary: { bindingId },
+    sourceRevision,
+    aiConfig: { async get() { return { effectiveSelections: [] }; } },
+  });
+  const identityA = { status: 'signed-in', viewKey: 'account-a', user: { displayName: 'Alice', accountId: 'acct-a' } };
+  const storageA = makeIsolatedStorage();
+  const emit = (snapshot, scopeChange) => {
+    shell.snapshot = snapshot;
+    if (scopeChange) {
+      shell.dispatchEvent(new CustomEvent('nimi:scope-change', { detail: scopeChange }));
+    }
+    shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot } }));
+  };
+  const scope1 = { client: makeMobileClient(storageA, 'desk-a', 8), signal: new AbortController().signal, viewKey: 'conn-m1' };
+  shell.snapshot = {
+    identity: identityA,
+    runtime: { status: 'connected', scope: scope1 },
+    busy: 'none',
+    issue: null,
+    pendingRevocation: false,
+    webView: null,
+  };
+  root = createRoot(document.getElementById('root'));
+  try {
+    await act(async () => root.render(React.createElement(NimiThemeProvider, null,
+      React.createElement(TooltipProvider, null, React.createElement(App, { host: { kind: 'mobile' } })))));
+    const ideaInput = () => document.querySelector('#overtone-idea');
+    assert.ok(ideaInput());
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(ideaInput(), 'Mobile unsaved phrase');
+      ideaInput().dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    assert.equal(ideaInput().value, 'Mobile unsaved phrase');
+    assert.equal(document.querySelector('.ot-session-disconnected'), null);
+
+    // 1. Mobile backgrounding / transient peer close emits `session-changed` with `retained: false` and `webView: null`.
+    // Same-identity draft must stay mounted with `.ot-session-disconnected` and inert content.
+    await act(async () => emit({
+      identity: identityA,
+      runtime: { status: 'disconnected' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }, { scope: null, viewKey: null, retained: false, reason: 'session-changed' }));
+    assert.ok(document.querySelector('.ot-session-disconnected'));
+    assert.ok(document.querySelector('.ot-session-content[inert]'));
+    assert.equal(ideaInput().value, 'Mobile unsaved phrase');
+
+    // 2. Foreground reconnect to the same verified account, PC, and source restores live interaction without losing the draft.
+    const scope2 = { client: makeMobileClient(storageA, 'desk-a', 8), signal: new AbortController().signal, viewKey: 'conn-m2' };
+    await act(async () => emit({
+      identity: identityA,
+      runtime: { status: 'connected', scope: scope2 },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }, { scope: scope2, viewKey: 'conn-m2', retained: false, reason: 'connected' }));
+    assert.equal(document.querySelector('.ot-session-disconnected'), null);
+    assert.equal(document.querySelector('.ot-session-content[inert]'), null);
+    assert.equal(ideaInput().value, 'Mobile unsaved phrase');
+
+    // 3. Explicit manual disconnect clears and unmounts mobile workspace.
+    await act(async () => emit({
+      identity: identityA,
+      runtime: { status: 'disconnected', reason: 'manual-disconnect' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }, { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' }));
+    assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
+    assert.equal(document.querySelector('.ot-session-disconnected'), null);
+
+    // 4. Reconnect, then revocation clears and unmounts; subsequent session-changed cannot re-enable retention.
+    const scope3 = { client: makeMobileClient(storageA, 'desk-a', 8), signal: new AbortController().signal, viewKey: 'conn-m3' };
+    await act(async () => emit({
+      identity: identityA,
+      runtime: { status: 'connected', scope: scope3 },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }, { scope: scope3, viewKey: 'conn-m3', retained: false, reason: 'connected' }));
+    assert.ok(document.querySelector('[data-testid="overtone-workspace"]'));
+    await act(async () => {
+      shell.snapshot = {
+        identity: identityA,
+        runtime: { status: 'unavailable' },
+        busy: 'none',
+        issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+        pendingRevocation: false,
+        webView: null,
+      };
+      shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
+      shell.dispatchEvent(new CustomEvent('nimi:scope-change', { detail: { scope: null, viewKey: null, retained: false, reason: 'revoked' } }));
+      shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: shell.snapshot } }));
+    });
+    assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
+    assert.equal(document.querySelector('.ot-session-disconnected'), null);
+
+    // 5. Explicit signed-out keeps workspace cleared and resets the revoked latch.
+    await act(async () => emit({
+      identity: { status: 'signed-out' },
+      runtime: { status: 'disconnected', reason: 'signed-out' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }, { scope: null, viewKey: null, retained: false, reason: 'signed-out' }));
+    assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
+    assert.equal(document.querySelector('.ot-session-disconnected'), null);
+  } finally {
+    shell.remove();
+  }
+});
+
 test.after(() => dom.window.close());
