@@ -1,3 +1,7 @@
+## 0.1.12
+
+- The writing workspace now distinguishes a brief interruption from a change of account when it reconnects.
+
 ## 0.1.11
 
 - If a writing request times out, Overtone now prompts you to check the result and charges before trying again. It also explains when a music model needs to choose its own duration.

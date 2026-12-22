@@ -674,6 +674,7 @@ test('a slot refresh and same-view Web reconnect preserve ABC source edits witho
   const initial = { client, signal: controller.signal, viewKey: 'first' };
   const setScope = scope => {
     shell.snapshot = { identity, runtime: scope ? { status: 'connected', scope } : { status: 'recovering' },
+      revoked: false, view: { viewKey: 'admitted', scope },
       webView: { viewKey: 'admitted', scope } };
     shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: shell.snapshot } }));
   };
@@ -718,7 +719,7 @@ test('a slot refresh and same-view Web reconnect preserve ABC source edits witho
   }
 });
 
-test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears private state on manual disconnect and cross-account switch, and keeps transient drafts', async () => {
+test('0.28 shell lifecycle clears revoked latch on explicit sign-out, clears private state on manual disconnect and cross-account switch, and keeps transient drafts', async () => {
   await unmount();
   const { App } = await loadSource('../src/shell/App.tsx', {
     loader: { '.css': 'empty' }, packages: 'bundle',
@@ -765,6 +766,7 @@ test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears pri
     busy: 'none',
     issue: null,
     pendingRevocation: false,
+    revoked: false, view: { viewKey: 'admitted', scope: scopeA1 },
     webView: { viewKey: 'admitted', scope: scopeA1 },
   };
   root = createRoot(document.getElementById('root'));
@@ -786,6 +788,7 @@ test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears pri
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: { viewKey: 'admitted', scope: null },
       webView: { viewKey: 'admitted', scope: null },
     }, { scope: null, viewKey: 'admitted', retained: true, reason: 'transient-disconnect' }));
     assert.ok(document.querySelector('.ot-session-content[inert]'));
@@ -799,6 +802,7 @@ test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears pri
         busy: 'none',
         issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
         pendingRevocation: false,
+        revoked: true, view: null,
         webView: null,
       };
       shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
@@ -814,6 +818,7 @@ test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears pri
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: null,
       webView: null,
     }, { scope: null, viewKey: null, retained: false, reason: 'signed-out' }));
     assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
@@ -826,6 +831,7 @@ test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears pri
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: { viewKey: 'admitted', scope: scopeB1 },
       webView: { viewKey: 'admitted', scope: scopeB1 },
     }, { scope: scopeB1, viewKey: 'admitted', retained: false, reason: 'connected' }));
     assert.ok(ideaInput());
@@ -838,6 +844,7 @@ test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears pri
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: null,
       webView: null,
     }, { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' }));
     assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
@@ -846,7 +853,7 @@ test('0.27 shell lifecycle clears revoked latch on explicit sign-out, clears pri
   }
 });
 
-test('mobile keeps same-identity drafts and offline notice on 0.27 session-changed backgrounding while clearing on manual-disconnect, signed-out, and revoked', async () => {
+test('mobile keeps same-identity drafts and offline notice on 0.28 session-changed backgrounding while clearing on manual-disconnect, signed-out, and revoked', async () => {
   await unmount();
   const { App } = await loadSource('../src/shell/App.tsx', {
     loader: { '.css': 'empty' }, packages: 'bundle',
@@ -891,6 +898,7 @@ test('mobile keeps same-identity drafts and offline notice on 0.27 session-chang
     busy: 'none',
     issue: null,
     pendingRevocation: false,
+    revoked: false, view: { viewKey: scope1.viewKey, scope: scope1 },
     webView: null,
   };
   root = createRoot(document.getElementById('root'));
@@ -914,6 +922,7 @@ test('mobile keeps same-identity drafts and offline notice on 0.27 session-chang
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: null,
       webView: null,
     }, { scope: null, viewKey: null, retained: false, reason: 'session-changed' }));
     assert.ok(document.querySelector('.ot-session-disconnected'));
@@ -928,6 +937,7 @@ test('mobile keeps same-identity drafts and offline notice on 0.27 session-chang
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: { viewKey: scope2.viewKey, scope: scope2 },
       webView: null,
     }, { scope: scope2, viewKey: 'conn-m2', retained: false, reason: 'connected' }));
     assert.equal(document.querySelector('.ot-session-disconnected'), null);
@@ -941,6 +951,7 @@ test('mobile keeps same-identity drafts and offline notice on 0.27 session-chang
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: null,
       webView: null,
     }, { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' }));
     assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
@@ -954,6 +965,7 @@ test('mobile keeps same-identity drafts and offline notice on 0.27 session-chang
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: { viewKey: scope3.viewKey, scope: scope3 },
       webView: null,
     }, { scope: scope3, viewKey: 'conn-m3', retained: false, reason: 'connected' }));
     assert.ok(document.querySelector('[data-testid="overtone-workspace"]'));
@@ -964,6 +976,7 @@ test('mobile keeps same-identity drafts and offline notice on 0.27 session-chang
         busy: 'none',
         issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
         pendingRevocation: false,
+        revoked: true, view: null,
         webView: null,
       };
       shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
@@ -980,6 +993,7 @@ test('mobile keeps same-identity drafts and offline notice on 0.27 session-chang
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false, view: null,
       webView: null,
     }, { scope: null, viewKey: null, retained: false, reason: 'signed-out' }));
     assert.equal(document.querySelector('[data-testid="overtone-workspace"]'), null);
