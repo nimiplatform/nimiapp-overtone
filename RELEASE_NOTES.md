@@ -1,3 +1,7 @@
+## 0.1.13
+
+- The app information now identifies voice conversion that uses a reference recording to reproduce the sound of another voice.
+
 ## 0.1.12
 
 - The writing workspace now distinguishes a brief interruption from a change of account when it reconnects.

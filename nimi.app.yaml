@@ -181,7 +181,7 @@ safety_profile:
   ai:
     direct_interaction: true
     interaction_notice: absent
-    risk_features: []
+    risk_features: [realistic-voice-replication]
     subject_notice: not-applicable
     outputs:
       - modality: text
